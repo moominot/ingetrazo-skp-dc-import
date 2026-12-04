@@ -148,11 +148,17 @@ def _mesh_from(faces, soft_edges, loose_edges):
             edge = mesh.find_edge(va, vb)
             if edge is not None:
                 edge.soft = True
-    for a, b in loose_edges or ():
+    for segment in loose_edges or ():
+        # IngeTrazo 0.6.4+ sends (a, b, tag) for an edge with a tag, (a, b)
+        # for the rest.
+        a, b = segment[0], segment[1]
+        layer = segment[2] if len(segment) > 2 else None
         try:
-            mesh.add_edge(_q(a), _q(b))
+            edge = mesh.add_edge(_q(a), _q(b))
         except ValueError:          # both ends weld to one vertex
             continue
+        if layer:
+            edge.layer = layer
     return mesh
 
 

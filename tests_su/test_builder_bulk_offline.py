@@ -87,5 +87,13 @@ m = B._mesh_from(faces, off, [((60, 60, 0), (61, 60, 0))])
 ok(soft_set(m) == soft_set(ref) and len(m.edges) == len(old.edges) + 1,
    "…which ignores it, and loose lines are added after")
 
+# loose edges: IngeTrazo 0.6.4+ sends (a, b, tag) for a tagged one, (a, b) for the rest
+m = B._mesh_from(faces, [], [((60, 60, 0), (61, 60, 0)),
+                             ((70, 70, 0), (71, 70, 0), "Mobles"),
+                             ((80, 80, 0), (80, 80, 0), "Mobles")])
+ok(len(m.edges) == len(old.edges) + 2, "plain and tagged loose lines are both added; a zero-length one is skipped")
+tagged = [e for e in m.edges if getattr(e, "layer", None) == "Mobles"]
+ok(len(tagged) == 1 and pos(tagged[0].v0)[0] in (70, 71), "the tagged line keeps its tag")
+
 print("FAILED" if fails else "ALL PASSED", len(fails))
 sys.exit(1 if fails else 0)
