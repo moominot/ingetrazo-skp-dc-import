@@ -6,7 +6,7 @@ install independently:
 
 | Extension | Folder | What it does |
 |---|---|---|
-| **SketchUp files** | `skp_dc_import/` | Import a `.skp` keeping its component tree and its Dynamic Components data; export the document as a `.skp`. Carries OpenSKP; the export needs a blank `.skp` (see below). |
+| **SketchUp files** | `skp_dc_import/` | Import a `.skp` keeping its component tree and its Dynamic Components data; export the document as a `.skp`. Carries OpenSKP 1.8.0; nothing to download. |
 | **Dynamic components** | `dc_tools/` | Component Options, Component Attributes and the formula engine. Needs no `.skp` file and no OpenSKP. |
 | **Render Studio Library** | `asset_manager/` | A tray tab with the **models**, **materials** and 360° **backgrounds** to render with, from the drawing, your own catalog folders and free online sites (Poly Haven, ambientCG): categories, **Save to catalog**, **Export**, and heavy models as light **proxies**. |
 
@@ -37,9 +37,9 @@ components and export it back.
   (SketchUp 2017 format, which every later SketchUp opens) with its groups, components,
   materials and textures, and each part's Dynamic Components data: the components work as
   dynamic components in SketchUp, with their options.
-- **SketchUp .skp settings…**: credits and the blank `.skp` the export needs.
-- **?** (in the settings window and on the toolbar) opens a help window: import, export, the
-  blank file, and what to do when something goes wrong.
+- **SketchUp .skp settings…**: credits.
+- **?** (in the settings window and on the toolbar) opens a help window: import, export, and
+  what to do when something goes wrong.
 
 ## Dynamic components (`dc_tools`)
 
@@ -161,7 +161,7 @@ the list: **Insert** (on models its arrow has **Insert as proxy**), **Save to ca
 
 ![The right-click menu on a proxy](docs/asset_manager_proxy_menu.png)
 
-Every change is one undo step. A long import (the .skp menu, Insert in the catalog, a model dropped from a file) shows a progress window: reading the file, building the parts, preparing the drawing. Versions: skp_dc_import 0.8.2, dc_tools 0.3.9, asset_manager 0.8.0, for IngeTrazo 0.6 (Extension API 2).
+Every change is one undo step. A long import (the .skp menu, Insert in the catalog, a model dropped from a file) shows a progress window: reading the file, building the parts, preparing the drawing. Versions: skp_dc_import 0.9.0, dc_tools 0.3.9, asset_manager 0.8.0, for IngeTrazo 0.6 (Extension API 2).
 
 **Languages.** The three extensions speak every language IngeTrazo does: English, Español, Català, Português (Brasil), 简体中文, 正體中文, Italiano, Bahasa Indonesia, Français, Deutsch, Polski, Русский, Tiếng Việt, ລາວ, ไทย, 日本語, 한국어, Українська, العربية, Български and Türkçe. They follow the language chosen in IngeTrazo; a text without a translation shows in English.
 
@@ -186,7 +186,7 @@ furniture swapped for downloaded models, and the result rendered, each step by t
 ## Releases
 
 The packaged extensions are in `releases/` (`dc_tools-0.3.0.zip`, `dc_tools-0.3.1.zip`, `dc_tools-0.3.2.zip`, `dc_tools-0.3.3.zip`, `dc_tools-0.3.4.zip`, `dc_tools-0.3.5.zip`, `dc_tools-0.3.6.zip`, `skp_dc_import-0.6.0.zip`, `skp_dc_import-0.6.1.zip`, `skp_dc_import-0.6.2.zip`, `skp_dc_import-0.6.3.zip`, `skp_dc_import-0.6.4.zip`, `skp_dc_import-0.7.0.zip`, `skp_dc_import-0.7.1.zip`, `asset_manager-0.2.0.zip`, `asset_manager-0.3.0.zip`, `asset_manager-0.3.1.zip`, `asset_manager-0.3.2.zip`), pinned by the catalog by
-commit and SHA-256. They do **not** contain `blank_v17.skp` (see «SketchUp files» above). Unpack one in IngeTrazo's plugins
+commit and SHA-256. Unpack one in IngeTrazo's plugins
 folder, or install it from **Extensions ▸ Manage extensions…**.
 
 ## Install
@@ -243,17 +243,6 @@ attribute value and hidden flag identical, and, redrawn by SketchUp's own engine
 changed, identical to the originals part by part; a cabinet made in IngeTrazo works in
 SketchUp's Component Options (shelves 3 → 5 → 2 → 4).
 
-**About the template.** OpenSKP's writer builds every `.skp` from a blank document,
-`blank_v17.skp`, whose bytes came from Trimble's SketchUp SDK (OpenSKP explains it in
-`create.py`: SketchUp's empty-document boilerplate, no one's creative work). IngeTrazo
-stopped distributing it to ship only free pieces, so **this extension does not include it
-either** (since 0.4.0). Importing works without it; to export, open **Extensions ▸ SketchUp
-.skp settings…** and either press **Download from OpenSKP** (fixed commit, checked against its
-SHA-256) or **Choose file…** with a copy you already have. Only that exact file works: the
-writer's offsets are specific to its bytes, so a blank `.skp` saved from SketchUp (including
-SketchUp for Web) is rejected. The file is kept in the extension's folder in the user's data
-directory.
-
 ## Limits
 
 - Not supported: OnClick and animations, `FACEAREA`-style geometry functions, and the
@@ -261,12 +250,11 @@ directory.
 
 ## Why it carries its own OpenSKP
 
-The OpenSKP bundled with IngeTrazo reads only each instance's attribute dictionaries; SketchUp
-keeps a dynamic component's attributes on its definition. `skp_dc_import/_vendor/openskp` is
-OpenSKP (MIT, © Ahsan Mehmood) with definition dictionaries added (upstream PR
-[iamahsanmehmood/openskp#530](https://github.com/iamahsanmehmood/openskp/pull/530); commit in
-`_vendor/OPENSKP_COMMIT`). When IngeTrazo bundles an OpenSKP that has them, the extension uses
-that one instead.
+To export without downloading anything: since OpenSKP 1.8.0 the writer builds the empty
+document in code. `skp_dc_import/_vendor/openskp` is OpenSKP 1.8.0 as released (MIT, © Ahsan
+Mehmood; commit in `_vendor/OPENSKP_COMMIT`). Once IngeTrazo bundles 1.8.0 or later, the
+export uses IngeTrazo's copy instead. Importing uses IngeTrazo's whenever it reads definition
+dictionaries.
 
 ## Credits and licence
 

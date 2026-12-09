@@ -11,7 +11,7 @@ separate *dc_tools* extension, which reads the same data.
 """
 from __future__ import annotations
 
-__version__ = "0.8.2"
+__version__ = "0.9.0"
 
 import logging
 from pathlib import Path
@@ -108,9 +108,6 @@ def setup(app):
         from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
         from PySide6.QtCore import Qt
         title = tr("Export .skp with dynamic components")
-        from .ui_settings import ensure_template
-        if not ensure_template(app.window):
-            return
         path, _ = QFileDialog.getSaveFileName(app.window, title, "", tr(".skp files (*.skp)"))
         if not path:
             return
@@ -140,7 +137,7 @@ def setup(app):
 
     acts["settings"] = app.add_menu_action(
         tr(".skp settings…"), settings,
-        tip=tr("Credits, and the blank .skp the exporter needs (not bundled)."))
+        tip=tr("Credits of the .skp import and export."))
 
     def show_help():
         from . import ui_help
@@ -148,7 +145,7 @@ def setup(app):
 
     acts["help"] = app.add_menu_action(
         tr(".skp files help…"), show_help,
-        tip=tr("How importing and exporting .skp files works, and the blank file export needs."))
+        tip=tr("How importing and exporting .skp files works"))
 
     try:
         from . import ui_toolbar

@@ -17,7 +17,7 @@ class HelpDialog(QDialog):
         self.resize(560, 620)
         lay = QVBoxLayout(self)
         self.find = QLineEdit()
-        self.find.setPlaceholderText(tr("Search the help (e.g. import, export, blank file)"))
+        self.find.setPlaceholderText(tr("Search the help (e.g. import, export)"))
         self.find.setClearButtonEnabled(True)
         self.find.returnPressed.connect(self._find_next)
         self.find.textChanged.connect(lambda _t: self._find_next(restart=True))
@@ -28,7 +28,7 @@ class HelpDialog(QDialog):
         lay.addWidget(self.view)
 
     def goto(self, anchor: str) -> None:
-        """Scroll to a section: files, import, export, template, problems."""
+        """Scroll to a section: files, import, export, problems."""
         self.view.scrollToAnchor(anchor or "files")
 
     def _find_next(self, restart: bool = False):

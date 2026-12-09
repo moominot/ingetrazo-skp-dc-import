@@ -38,7 +38,7 @@ class NoWin: window = None
 ok(ui_toolbar.build(NoWin(), acts) is None, "no window -> no toolbar, no crash")
 
 d = ui_settings.SettingsDialog()
-ok("Export template" in d.state.text() and "No blank" in d.state.text(), "dialog shows the template is missing")
+ok(d.windowTitle() and not hasattr(d, "state"), "the settings window needs no file")
 if PNG:
     app.window.resize(420, 80); app.window.show(); qa.processEvents()
     app.window.grab().save(os.path.join(PNG, "toolbar.png"))

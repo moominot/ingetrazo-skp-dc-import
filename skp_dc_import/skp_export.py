@@ -7,7 +7,7 @@ Sumari Tellez and IngeTrazo contributors), which IngeTrazo no longer ships
 enabled, adapted for components made or imported by this extension:
 
 * it writes with the OpenSKP this extension carries (``_vendor/openskp``,
-  with its blank template), not with IngeTrazo's;
+  1.8.0), until IngeTrazo's is as recent;
 * every component definition carries its ``dynamic_attributes`` dictionary
   and every placement its own, as SketchUp's Dynamic Components keep them;
 * hidden parts are written (hidden), not left out: a dynamic component
@@ -1279,18 +1279,22 @@ def _instance_placement(xform):
     return translation, matrix3x3
 
 
+def openskp_writer():
+    """The OpenSKP to write with: IngeTrazo's once it builds the empty
+    document in code (1.8.0 or later), else the copy shipped here."""
+    import importlib
+    try:
+        importlib.import_module("openskp._blank_document")
+        return importlib.import_module("openskp")
+    except ImportError:
+        from ._vendor import openskp
+        return openskp
+
+
 def save_skp(scene, path) -> None:
     """Write the scene as a ``.skp`` to ``path``."""
-    try:
-        from ._vendor import openskp
-        SkpWriteError = openskp.SkpWriteError
-    except ImportError as exc:
-        raise RuntimeError("OpenSKP is required for SKP export") from exc
-
-    from . import template
-    if not template.apply():
-        raise RuntimeError(template.status()[1] + ". Get it in "
-                           "Extensions ▸ .skp settings…")
+    openskp = openskp_writer()
+    SkpWriteError = openskp.SkpWriteError
     import tempfile
     with tempfile.TemporaryDirectory(prefix="ingetrazo-skp-") as stage:
         _write_skp(scene, path, openskp, SkpWriteError, Path(stage))

@@ -2,15 +2,13 @@
 """The text behind the «?» buttons of the SketchUp files extension."""
 from __future__ import annotations
 
-from . import template
-
 
 def html() -> str:
     from .i18n import localized_text
     translated = localized_text("help")
     if translated is not None:
-        return translated.replace("{FILE_NAME}", template.FILE_NAME)
-    return f"""
+        return translated
+    return """
 <a name="files"></a>
 <h3>.skp files: how it works</h3>
 <p>This extension opens <b>.skp</b> files <i>keeping their components</i> (and the dynamic component data they
@@ -46,7 +44,6 @@ the file and the reason, and the drawing is left as it was.</p>
 <a name="export"></a>
 <h4>Export .skp with dynamic components…</h4>
 <ol>
-<li>Make sure the <b>blank file</b> is ready (see below). If it is not, the export opens the settings window first.</li>
 <li>Choose <b>Extensions ▸ Export .skp with dynamic components…</b> (or the Export button of the toolbar).</li>
 <li>Choose the name and place; the <i>.skp</i> ending is added if you leave it out.</li>
 </ol>
@@ -59,31 +56,11 @@ the file and the reason, and the drawing is left as it was.</p>
 with their options. Parts that a dynamic component hides are written hidden, not left out.</li>
 </ul>
 
-<a name="template"></a>
-<h4>The blank file (needed to export)</h4>
-<p>To write a .skp, OpenSKP starts from an empty .skp document, <code>{template.FILE_NAME}</code> (about 5.8 KB,
-made with the format's own SDK). This extension does <b>not</b> include it, so that only free pieces are distributed. You get
-it once; <b>importing works without it</b>. Open <b>Extensions ▸ .skp settings…</b>:</p>
-<table cellspacing='0' cellpadding='3' width='100%'>
-<tr><td valign='top'><b>✔ / ✖ / ⚠</b></td><td>The state: ready, missing, or a file that is not the right one.</td></tr>
-<tr><td valign='top'><b>Download from OpenSKP</b></td><td>Fetches the file from the OpenSKP project at a fixed commit and checks it
-against its SHA-256 before keeping it. If the download fails, the message gives the address so you can get it
-yourself.</td></tr>
-<tr><td valign='top'><b>Choose file…</b></td><td>Uses a copy you already have. It must be <b>exactly</b> that file:
-the writer depends on its bytes, so any other blank .skp, even an empty one saved by a modeler, is rejected.</td></tr>
-</table>
-<p>The file is kept in this extension's folder in your user data directory. A build of the extension that already
-carries the file shows «Included with this build» and needs nothing more.</p>
-
 <a name="problems"></a>
 <h4>If something goes wrong</h4>
 <ul>
 <li><b>«Could not import …»</b>: the file could not be read; the reason follows. Try opening it in the program it
 comes from and saving it again.</li>
-<li><b>«No blank .skp at …»</b>: export needs the blank file: use <b>Download from OpenSKP</b> or <b>Choose file…</b>.</li>
-<li><b>«is not the expected file»</b>: the chosen file is not the original; use the download.</li>
-<li><b>The download fails</b>: you may be offline or behind a firewall; download the file from the address shown and use
-<b>Choose file…</b>.</li>
 <li><b>Dynamic components do not respond after importing</b>: install the <b>Dynamic components</b> extension (it
 provides Component Options and Component Attributes).</li>
 </ul>

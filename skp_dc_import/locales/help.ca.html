@@ -34,7 +34,6 @@ un missatge en diu el nom i el motiu, i el dibuix queda com estava.</p>
 <a name="export"></a>
 <h4>Exporta .skp amb components dinàmics…</h4>
 <ol>
-<li>Comprova que el <b>fitxer en blanc</b> estigui a punt (vegeu més avall). Si no, l'exportació obre primer la finestra d'ajustos.</li>
 <li>Tria <b>Extensions ▸ Exporta .skp amb components dinàmics…</b> (o el botó d'exportació de la barra d'eines).</li>
 <li>Tria el nom i el lloc; l'extensió <i>.skp</i> s'afegeix si l'ometes.</li>
 </ol>
@@ -47,31 +46,11 @@ un missatge en diu el nom i el motiu, i el dibuix queda com estava.</p>
 components dinàmics, amb les seves opcions. Les peces que un component dinàmic amaga s'escriuen amagades, no s'ometen.</li>
 </ul>
 
-<a name="template"></a>
-<h4>El fitxer en blanc (cal per exportar)</h4>
-<p>Per escriure un .skp, OpenSKP parteix d'un document .skp buit, <code>{FILE_NAME}</code> (uns 5,8 KB,
-fet amb l'SDK del mateix format). Aquesta extensió <b>no</b> l'inclou, perquè només es distribueixin peces lliures. Només
-l'has d'aconseguir una vegada; <b>importar funciona sense ell</b>. Obre <b>Extensions ▸ Ajustos del .skp…</b>:</p>
-<table cellspacing='0' cellpadding='3' width='100%'>
-<tr><td valign='top'><b>✔ / ✖ / ⚠</b></td><td>L'estat: llest, que falta, o un fitxer que no és el correcte.</td></tr>
-<tr><td valign='top'><b>Baixa d'OpenSKP</b></td><td>Obté el fitxer del projecte OpenSKP en una versió fixa i el comprova
-amb el seu SHA-256 abans de conservar-lo. Si la baixada falla, el missatge dona l'adreça perquè el puguis obtenir
-tu mateix.</td></tr>
-<tr><td valign='top'><b>Tria un fitxer…</b></td><td>Usa una còpia que ja tinguis. Ha de ser <b>exactament</b> aquest fitxer:
-l'escriptor depèn dels seus bytes, de manera que qualsevol altre .skp en blanc, fins i tot un de buit desat des d'un modelador, es rebutja.</td></tr>
-</table>
-<p>El fitxer es guarda a la carpeta d'aquesta extensió, dins del teu directori de dades d'usuari. Una versió de l'extensió que ja
-porti el fitxer mostra «Inclòs amb aquesta versió» i no necessita res més.</p>
-
 <a name="problems"></a>
 <h4>Si alguna cosa va malament</h4>
 <ul>
 <li><b>«No s'ha pogut importar …»</b>: no s'ha pogut llegir el fitxer; a continuació s'indica el motiu. Prova d'obrir-lo al programa
 d'on ve i tornar-lo a desar.</li>
-<li><b>«No hi ha cap .skp en blanc a …»</b>: l'exportació necessita el fitxer en blanc: usa <b>Baixa d'OpenSKP</b> o <b>Tria un fitxer…</b>.</li>
-<li><b>«no és el fitxer esperat»</b>: el fitxer triat no és l'original; usa la baixada.</li>
-<li><b>La baixada falla</b>: potser no tens connexió o hi ha un tallafoc; baixa el fitxer des de l'adreça indicada i usa
-<b>Tria un fitxer…</b>.</li>
 <li><b>Els components dinàmics no responen després d'importar</b>: instal·la l'extensió <b>Components dinàmics</b> (aporta
 Opcions del component i Atributs del component).</li>
 </ul>
