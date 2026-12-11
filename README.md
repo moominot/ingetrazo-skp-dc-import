@@ -83,7 +83,7 @@ the list: **Insert** (on models its arrow has **Insert as proxy**), **Save to ca
 - **The catalog**: folders of your own **models** (`.igz`, `.skp`, `.gltf`, `.glb`), **materials** and 360° **backgrounds**
   (`.hdr`, `.exr`); add folders from the menu. A `.skp` shows the preview it carries; any model can have a `.png` with the
   same name next to it. Double-click, **Insert** or drag onto the view; a `.skp` comes in keeping its components and
-  dynamic data when the `skp_dc_import` extension is installed. When you add a folder you choose whether it is **watched in
+  dynamic data: with the `skp_dc_import` extension when it is installed, otherwise with IngeTrazo's own importer (0.6.4 or later), so the extension is no longer needed. When you add a folder you choose whether it is **watched in
   real time** (a model saved or downloaded into it shows at once, marked ●) or read again with **Update**. Downloads as they
   come are understood too: a `.skp` or `.igz` **inside a `.zip`** is listed and taken out only when inserted, and a
   **material set** downloaded from any site — a folder or zip with a colour image and its maps (normal, roughness, AO,
@@ -161,7 +161,7 @@ the list: **Insert** (on models its arrow has **Insert as proxy**), **Save to ca
 
 ![The right-click menu on a proxy](docs/asset_manager_proxy_menu.png)
 
-Every change is one undo step. A long import (the .skp menu, Insert in the catalog, a model dropped from a file) shows a progress window: reading the file, building the parts, preparing the drawing. Versions: skp_dc_import 0.9.0, dc_tools 0.3.9, asset_manager 0.8.0, for IngeTrazo 0.6 (Extension API 2).
+Every change is one undo step. A long import (the .skp menu, Insert in the catalog, a model dropped from a file) shows a progress window: reading the file, building the parts, preparing the drawing. Versions: skp_dc_import 0.9.0, dc_tools 0.3.9, asset_manager 0.8.1, for IngeTrazo 0.6 (Extension API 2).
 
 **Languages.** The three extensions speak every language IngeTrazo does: English, Español, Català, Português (Brasil), 简体中文, 正體中文, Italiano, Bahasa Indonesia, Français, Deutsch, Polski, Русский, Tiếng Việt, ລາວ, ไทย, 日本語, 한국어, Українська, العربية, Български and Türkçe. They follow the language chosen in IngeTrazo; a text without a translation shows in English.
 

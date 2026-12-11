@@ -7,13 +7,14 @@ assets: Poly Haven's HDRIs, materials and 3-D models, ambientCG's HDRIs and mate
 
 It reads the dynamic-component data (``group.ext["skp_dc_import"]``) when
 there is any; inserting a .skp keeping its components uses the ``.skp
-files`` extension (skp_dc_import) when it is installed. A model can go in
+files`` extension (skp_dc_import) when it is installed, else IngeTrazo's own
+importer (0.6.4 or later), which keeps them too. A model can go in
 as a proxy (a light envelope; the full model in an .igz of its own), in the data
 format of the Proxies extension (``group.ext["proxy_tool"]``).
 """
 from __future__ import annotations
 
-__version__ = "0.8.0"
+__version__ = "0.8.1"
 
 import logging
 

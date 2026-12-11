@@ -20,6 +20,20 @@ MIME = "application/x-ingetrazo-asset-manager"
 SKP_EXT = "ingetrazo_plugin_skp_dc_import"
 
 
+def can_read_skp() -> bool:
+    """A .skp that keeps its components can be read: by the «.skp files»
+    extension (skp_dc_import) when it is installed, else by IngeTrazo's own
+    importer, which keeps the dynamic components too (``core.dynamic``)."""
+    if SKP_EXT in sys.modules:
+        return True
+    try:
+        import core.dynamic  # noqa: F401 - the core that knows dynamic components
+        from formats import skp as core_skp
+        return callable(getattr(core_skp, "parse_skp", None))
+    except Exception:  # noqa: BLE001 - an older core: no .skp without the extension
+        return False
+
+
 # --- building -----------------------------------------------------------------
 def clean_layers(groups) -> int:
     """Drop every layer label that is not a name (a reader that gives a
@@ -144,21 +158,29 @@ def read_file(viewport, path):
         from formats import igz
         igz.load_into(temp, path, progress=scaled(cb, 0.0, 1.0, tr("Reading {name}…", name=path.name)))
     elif suffix == ".skp":
-        ext = sys.modules.get(SKP_EXT)
-        if ext is None:
-            raise RuntimeError(tr("Inserting a .skp keeping its components needs the "
-                                  "«.skp files» extension (skp_dc_import)."))
-        import importlib
-        reader = importlib.import_module(SKP_EXT + ".reader")
-        builder = importlib.import_module(SKP_EXT + ".builder")
-        model = in_thread(lambda: reader.parse(path), scaled(cb, 0.0, 0.5),
-                          tr("Reading {name}…", name=path.name))
-        import inspect
-        if "progress" in inspect.signature(builder.build).parameters:
-            builder.build(temp, model, path,
-                          progress=scaled(cb, 0.5, 1.0, tr("Building the parts…")))
-        else:                          # an older .skp importer, without progress
-            builder.build(temp, model, path)
+        if SKP_EXT in sys.modules:
+            import importlib
+            reader = importlib.import_module(SKP_EXT + ".reader")
+            builder = importlib.import_module(SKP_EXT + ".builder")
+            model = in_thread(lambda: reader.parse(path), scaled(cb, 0.0, 0.5),
+                              tr("Reading {name}…", name=path.name))
+            import inspect
+            if "progress" in inspect.signature(builder.build).parameters:
+                builder.build(temp, model, path,
+                              progress=scaled(cb, 0.5, 1.0, tr("Building the parts…")))
+            else:                      # an older .skp importer, without progress
+                builder.build(temp, model, path)
+        elif can_read_skp():
+            # IngeTrazo's own importer: it keeps the dynamic components.
+            from formats import skp as core_skp
+            payload = in_thread(lambda: core_skp.parse_skp(path), scaled(cb, 0.0, 0.5),
+                                tr("Reading {name}…", name=path.name))
+            core_skp.apply_payload(temp, payload,
+                                   progress=scaled(cb, 0.5, 1.0, tr("Building the parts…")))
+        else:
+            raise RuntimeError(tr("Inserting a .skp keeping its components needs "
+                                  "IngeTrazo 0.6.4 or later, or the «.skp files» "
+                                  "extension (skp_dc_import)."))
     elif suffix in (".gltf", ".glb"):
         from formats import glb
         glb.load_glb(temp, path, progress=scaled(cb, 0.0, 1.0, tr("Reading {name}…", name=path.name)))
@@ -225,8 +247,8 @@ def start_place(window, group, anchor=None):
 
 def skp_from_urls(mime):
     """The one local .skp a drag from the file explorer carries, when the
-    .skp extension (skp_dc_import) is there to read it; else None."""
-    if SKP_EXT not in sys.modules or not mime.hasUrls():
+    importer can keep its components (see ``can_read_skp``); else None."""
+    if not mime.hasUrls() or not can_read_skp():
         return None
     urls = mime.urls()
     if len(urls) != 1 or not urls[0].isLocalFile():

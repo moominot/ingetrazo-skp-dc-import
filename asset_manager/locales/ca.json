@@ -135,7 +135,7 @@
 "All categories": "Totes les categories",
 "Free CC0 assets from <a href=\"https://polyhaven.com\">polyhaven.com</a>.": "Recursos gratuïts CC0 de <a href=\"https://polyhaven.com\">polyhaven.com</a>.",
 "Free CC0 materials from <a href=\"https://ambientcg.com\">ambientcg.com</a>.": "Materials gratuïts CC0 d'<a href=\"https://ambientcg.com\">ambientcg.com</a>.",
-"Inserting a .skp keeping its components needs the «.skp files» extension (skp_dc_import).": "Per inserir un .skp mantenint-ne els components cal l'extensió «Fitxers .skp» (skp_dc_import).",
+"Inserting a .skp keeping its components needs IngeTrazo 0.6.4 or later, or the «.skp files» extension (skp_dc_import).": "Per inserir un .skp mantenint-ne els components cal IngeTrazo 0.6.4 o posterior, o l'extensió «Fitxers .skp» (skp_dc_import).",
 "{name}: not a model this panel can insert": "{name}: no és un model que aquest tauler pugui inserir",
 "Catalog folder": "Carpeta del catàleg",
 "Catalog folders": "Carpetes del catàleg",

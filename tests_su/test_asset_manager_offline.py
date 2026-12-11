@@ -337,8 +337,11 @@ from PySide6.QtCore import QUrl
 import types
 skp_file = zlib / "Explorer.skp"; skp_file.write_bytes(b"x")
 url_mime = QMimeData(); url_mime.setUrls([QUrl.fromLocalFile(str(skp_file))])
+real_can_read = place.can_read_skp
+place.can_read_skp = lambda: False
 ok(not drop.eventFilter(vp, QDragEnterEvent(QPoint(1, 1), Qt.CopyAction, url_mime, Qt.LeftButton, Qt.NoModifier)),
-   "without the .skp extension, a dragged file is left to the window")
+   "when no importer keeps the components, a dragged file is left to the window")
+place.can_read_skp = real_can_read
 sys.modules[place.SKP_EXT] = types.ModuleType(place.SKP_EXT)
 asked = []
 real_from_file = place.group_from_file
