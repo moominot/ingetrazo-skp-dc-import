@@ -145,7 +145,7 @@
 "All categories": "Todas as categorias",
 "Free CC0 assets from <a href=\"https://polyhaven.com\">polyhaven.com</a>.": "Recursos gratuitos CC0 de <a href=\"https://polyhaven.com\">polyhaven.com</a>.",
 "Free CC0 materials from <a href=\"https://ambientcg.com\">ambientcg.com</a>.": "Materiais gratuitos CC0 de <a href=\"https://ambientcg.com\">ambientcg.com</a>.",
-"Inserting a .skp keeping its components needs the «.skp files» extension (skp_dc_import).": "Inserir um .skp mantendo seus componentes requer a extensão «Arquivos .skp» (skp_dc_import).",
+"Inserting a .skp keeping its components needs IngeTrazo 0.6.4 or later, or the «.skp files» extension (skp_dc_import).": "Inserir um .skp mantendo seus componentes exige o IngeTrazo 0.6.4 ou mais recente, ou a extensão «Arquivos .skp» (skp_dc_import).",
 "{name}: not a model this panel can insert": "{name}: não é um modelo que este painel possa inserir",
 "Catalog folder": "Pasta do catálogo",
 "Catalog folders": "Pastas do catálogo",

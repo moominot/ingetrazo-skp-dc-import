@@ -145,7 +145,7 @@
 "All categories": "Tüm kategoriler",
 "Free CC0 assets from <a href=\"https://polyhaven.com\">polyhaven.com</a>.": "<a href=\"https://polyhaven.com\">polyhaven.com</a> sitesinden ücretsiz CC0 varlıklar.",
 "Free CC0 materials from <a href=\"https://ambientcg.com\">ambientcg.com</a>.": "<a href=\"https://ambientcg.com\">ambientcg.com</a> sitesinden ücretsiz CC0 malzemeler.",
-"Inserting a .skp keeping its components needs the «.skp files» extension (skp_dc_import).": "Bir .skp'yi bileşenleriyle birlikte eklemek için «.skp dosyaları» eklentisi (skp_dc_import) gerekir.",
+"Inserting a .skp keeping its components needs IngeTrazo 0.6.4 or later, or the «.skp files» extension (skp_dc_import).": "Bileşenleri korunarak bir .skp eklemek için IngeTrazo 0.6.4 veya üstü ya da «.skp dosyaları» uzantısı (skp_dc_import) gerekir.",
 "{name}: not a model this panel can insert": "{name}: bu panelin ekleyebileceği bir model değil",
 "Catalog folder": "Katalog klasörü",
 "Catalog folders": "Katalog klasörleri",

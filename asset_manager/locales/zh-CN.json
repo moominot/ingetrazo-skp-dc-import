@@ -145,7 +145,7 @@
 "All categories": "所有类别",
 "Free CC0 assets from <a href=\"https://polyhaven.com\">polyhaven.com</a>.": "来自 <a href=\"https://polyhaven.com\">polyhaven.com</a> 的免费 CC0 资源。",
 "Free CC0 materials from <a href=\"https://ambientcg.com\">ambientcg.com</a>.": "来自 <a href=\"https://ambientcg.com\">ambientcg.com</a> 的免费 CC0 材料。",
-"Inserting a .skp keeping its components needs the «.skp files» extension (skp_dc_import).": "插入 .skp 并保留其组件需要“.skp 文件”扩展 (skp_dc_import)。",
+"Inserting a .skp keeping its components needs IngeTrazo 0.6.4 or later, or the «.skp files» extension (skp_dc_import).": "要插入并保留组件的 .skp，需要 IngeTrazo 0.6.4 或更高版本，或«.skp 文件»扩展（skp_dc_import）。",
 "{name}: not a model this panel can insert": "{name}：不是此面板可插入的模型",
 "Catalog folder": "目录文件夹",
 "Catalog folders": "目录文件夹",

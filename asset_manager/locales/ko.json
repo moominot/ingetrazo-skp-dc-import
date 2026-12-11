@@ -145,7 +145,7 @@
 "All categories": "모든 카테고리",
 "Free CC0 assets from <a href=\"https://polyhaven.com\">polyhaven.com</a>.": "<a href=\"https://polyhaven.com\">polyhaven.com</a>의 무료 CC0 에셋.",
 "Free CC0 materials from <a href=\"https://ambientcg.com\">ambientcg.com</a>.": "<a href=\"https://ambientcg.com\">ambientcg.com</a>의 무료 CC0 재질.",
-"Inserting a .skp keeping its components needs the «.skp files» extension (skp_dc_import).": "컴포넌트를 유지한 채 .skp를 삽입하려면 «.skp 파일» 확장 프로그램(skp_dc_import)이 필요합니다.",
+"Inserting a .skp keeping its components needs IngeTrazo 0.6.4 or later, or the «.skp files» extension (skp_dc_import).": "구성요소를 유지한 채 .skp를 삽입하려면 IngeTrazo 0.6.4 이상 또는 «.skp 파일» 확장(skp_dc_import)이 필요합니다.",
 "{name}: not a model this panel can insert": "{name}: 이 패널에서 삽입할 수 없는 모델",
 "Catalog folder": "카탈로그 폴더",
 "Catalog folders": "카탈로그 폴더",

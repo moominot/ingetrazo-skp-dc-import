@@ -145,7 +145,7 @@
 "All categories": "ทุกหมวดหมู่",
 "Free CC0 assets from <a href=\"https://polyhaven.com\">polyhaven.com</a>.": "ทรัพยากร CC0 ฟรีจาก <a href=\"https://polyhaven.com\">polyhaven.com</a>",
 "Free CC0 materials from <a href=\"https://ambientcg.com\">ambientcg.com</a>.": "วัสดุ CC0 ฟรีจาก <a href=\"https://ambientcg.com\">ambientcg.com</a>",
-"Inserting a .skp keeping its components needs the «.skp files» extension (skp_dc_import).": "การแทรกไฟล์ .skp โดยคงคอมโพเนนต์ไว้ต้องใช้ส่วนขยาย «ไฟล์ .skp» (skp_dc_import)",
+"Inserting a .skp keeping its components needs IngeTrazo 0.6.4 or later, or the «.skp files» extension (skp_dc_import).": "การแทรก .skp โดยคงส่วนประกอบไว้ ต้องใช้ IngeTrazo 0.6.4 ขึ้นไป หรือส่วนขยาย «ไฟล์ .skp» (skp_dc_import)",
 "{name}: not a model this panel can insert": "{name}: ไม่ใช่โมเดลที่แผงนี้แทรกได้",
 "Catalog folder": "โฟลเดอร์แค็ตตาล็อก",
 "Catalog folders": "โฟลเดอร์แค็ตตาล็อก",
