@@ -8,7 +8,7 @@ install independently:
 |---|---|---|
 | **SketchUp files** | `skp_dc_import/` | Import a `.skp` keeping its component tree and its Dynamic Components data; export the document as a `.skp`. Carries OpenSKP 1.8.0; nothing to download. |
 | **Dynamic components** | `dc_tools/` | Component Options, Component Attributes and the formula engine. Needs no `.skp` file and no OpenSKP. |
-| **Render Studio Library** | `asset_manager/` | A tray tab with the **models**, **materials** and 360° **backgrounds** to render with, from the drawing, your own catalog folders and free online sites (Poly Haven, ambientCG): categories, **Save to catalog**, **Export**, and heavy models as light **proxies**. |
+| **Render Studio Library** | `asset_manager/` | A tray tab with the **models**, **materials**, 360° **backgrounds** and **lights** to render with, from the drawing, your own catalog folders and free online sites (Poly Haven, ambientCG): categories, **Save to catalog**, **Export**, and heavy models as light **proxies**. |
 
 None imports another. Installed together, you can import a `.skp`, edit its dynamic
 components and export it back.
@@ -68,11 +68,21 @@ components and export it back.
 A good companion of **Render Studio**: the models, materials and backgrounds to render with, in one place. It works on its own too.
 (Its folder and identifier stay `asset_manager`, so settings, catalog folders and updates carry on.)
 
-The panel has one page for each kind of thing: **Models**, **Materials** and **Backgrounds**. On each page a **source**
+The panel has one page for each kind of thing: **Models**, **Materials**, **Backgrounds** and **Lights**. On each page a **source**
 box says where to look (the drawing, the whole catalog or one of its folders, or an online site), with a search by name, a
 **category** filter, an **Update** button and a menu (≡) for the catalog's folders, the model sites and the settings. Under
 the list: **Insert** (on models its arrow has **Insert as proxy**), **Save to catalog** and **Export…**.
 
+- **Lights** (with Render Studio, in a version that has the **Library** button beside Materials and Lights): the lights of the
+  drawing, Render Studio's ready-made ones, the ones you keep and nineteen public-domain light profiles (IES). **Insert** and
+  click in the view where the light goes. Render Studio's windows of lights and materials have a **Library** button that
+  keeps the chosen one in the catalog.
+- **File…** inserts a file of your computer without adding it to the catalog (its arrow keeps it there): `.igz`, `.skp`,
+  `.gltf`, `.glb` (compressed with Draco too), `.obj`, `.dae`, `.stl`, `.dxf`, `.dwg` and `.ies`.
+- **Materials with a name**: what a model brings without a name is called after the component («Armchair · 1»), so it can be
+  chosen and edited in Render Studio. A model whose materials are all in **one picture** (a texture atlas) comes with them
+  told apart by colour; it looks the same. Two materials of one colour stay together.
+- While a model is being placed, the whole **box** it takes is shown.
 - **Categories**: give any number of categories to an item of the catalog or of the drawing (right-click, **Categories…**)
   and filter by them. Online assets bring the site's own and keep them when saved to the catalog.
 - **The drawing's components** (Models page, source **In this drawing**): each one once, with a preview and how many there
@@ -161,7 +171,7 @@ the list: **Insert** (on models its arrow has **Insert as proxy**), **Save to ca
 
 ![The right-click menu on a proxy](docs/asset_manager_proxy_menu.png)
 
-Every change is one undo step. A long import (the .skp menu, Insert in the catalog, a model dropped from a file) shows a progress window: reading the file, building the parts, preparing the drawing. Versions: skp_dc_import 0.9.0, dc_tools 0.3.9, asset_manager 0.8.1, for IngeTrazo 0.6 (Extension API 2).
+Every change is one undo step. A long import (the .skp menu, Insert in the catalog, a model dropped from a file) shows a progress window: reading the file, building the parts, preparing the drawing. Versions: skp_dc_import 0.9.0, dc_tools 0.3.9, asset_manager 0.9.0, for IngeTrazo 0.6 (Extension API 2).
 
 **Languages.** The three extensions speak every language IngeTrazo does: English, Español, Català, Português (Brasil), 简体中文, 正體中文, Italiano, Bahasa Indonesia, Français, Deutsch, Polski, Русский, Tiếng Việt, ລາວ, ไทย, 日本語, 한국어, Українська, العربية, Български and Türkçe. They follow the language chosen in IngeTrazo; a text without a translation shows in English.
 

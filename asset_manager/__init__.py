@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Render Studio Library for IngeTrazo, a good companion of Render Studio: the
-models, materials and backgrounds it renders with. What the drawing holds (with previews,
+models, materials, backgrounds and lights it renders with. What the drawing holds (with previews,
 a mark on dynamic components, select every instance, drag a copy onto the
 view), catalog folders of your own models (.igz, .skp), and free online
 assets: Poly Haven's HDRIs, materials and 3-D models, ambientCG's HDRIs and materials.
@@ -14,7 +14,7 @@ format of the Proxies extension (``group.ext["proxy_tool"]``).
 """
 from __future__ import annotations
 
-__version__ = "0.8.1"
+__version__ = "0.9.0"
 
 import logging
 

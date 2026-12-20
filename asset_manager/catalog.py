@@ -7,11 +7,16 @@ there is no image next to it."""
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
+from . import lights
+
 PREVIEW_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
-MODEL_SUFFIXES = (".igz", ".skp", ".gltf", ".glb")
+MODEL_SUFFIXES = (".igz", ".skp", ".gltf", ".glb", ".obj", ".dae", ".stl")
+#: read too, but only when asked for («File…»): in a folder they are more often drawings than things to insert
+FILE_SUFFIXES = MODEL_SUFFIXES + (".dxf", ".dwg")
+WITH_FILES = (".gltf", ".obj", ".dae")   # models whose pictures are files of their own, beside them
 HDRI_SUFFIXES = (".hdr", ".exr")
 MANIFEST_END = ".pbr.json"
 RSMAT = ".rsmat"                 # Render Studio's material file (JSON, pictures in a folder beside it)
@@ -23,7 +28,7 @@ _SKM_DOC_MAX = 8 << 20
 _INCH = 0.0254                   # a .skm gives the tile size in inches
 ZIP_LIKE = (".zip", IGMAT, SKM)  # files whose members are read from inside
 #: sub-folders of the extension's own folder where saved assets go
-SAVE_DIRS = {"materials": "Materials", "models": "Models", "hdris": "Backgrounds"}
+SAVE_DIRS = {"materials": "Materials", "models": "Models", "hdris": "Backgrounds", "lights": "Lights"}
 _SETTINGS_KEY = "asset_manager/folders"
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 _SKP_HEAD = 512 * 1024           # the preview sits in the first bytes
@@ -55,6 +60,8 @@ class Item:
     spec: dict | None = None        # a material kept with a manifest (.pbr.json): its content
     scene_mat: object | None = None  # a material of the open drawing (core.materials.Material)
     size: int = 0                   # bytes of the file(s) it takes; 0 = not known
+    light: dict | None = None       # a light (lights.py); an .ies profile on its own has none
+    uid: str = ""                   # what is in no file (a light of the drawing, a ready-made one): its own key
 
     @property
     def heavy(self) -> bool:
@@ -66,8 +73,13 @@ class Item:
 
     @property
     def type_key(self) -> str:
-        """``material``, ``background`` or ``model``: what the type filter tells apart."""
-        return "material" if self.is_material else "background" if self.is_hdri else "model"
+        """``material``, ``background``, ``light`` or ``model``: what the type filter tells apart."""
+        return ("material" if self.is_material else "light" if self.is_light else
+                "background" if self.is_hdri else "model")
+
+    @property
+    def is_light(self) -> bool:
+        return self.light is not None or str(self.member or self.path).lower().endswith(lights.SUFFIXES)
 
     @property
     def is_hdri(self) -> bool:
@@ -77,6 +89,8 @@ class Item:
     def kind(self) -> str:
         if self.is_material:
             return "material"
+        if self.is_light:
+            return "light"
         if self.is_hdri:
             return "background"
         return Path(self.member or self.path.name).suffix.lower().lstrip(".")
@@ -84,6 +98,8 @@ class Item:
     @property
     def key(self) -> str:
         """Tells items apart (several can live in one zip or folder)."""
+        if self.uid:
+            return self.uid
         if self.scene_mat is not None:
             return f"drawing::{self.name}"
         if self.spec is not None:
@@ -270,6 +286,7 @@ def subfolders(root, limit: int = 400) -> list[Path]:
 
 # --- the models ------------------------------------------------------------
 MAX_ZIP_MEMBERS = 2000
+MAX_UNZIPPED = 1_500_000_000
 
 
 def _zip_items(p: Path, root: Path) -> list[Item]:
@@ -288,7 +305,7 @@ def _zip_items(p: Path, root: Path) -> list[Item]:
     names = [n for n in names if "__MACOSX" not in n]
     out = []
     for n in names:
-        if n.lower().endswith(MODEL_SUFFIXES):
+        if n.lower().endswith(MODEL_SUFFIXES + (lights.IES,)):
             stem = Path(n.replace("\\", "/").split("/")[-1]).stem
             out.append(Item(stem, p, None, root, member=n, size=sizes.get(n, 0)))
     by_dir: dict = {}
@@ -376,6 +393,8 @@ def read_igmat(path: Path) -> list[dict]:
             continue
         if r.get("finish"):
             spec["finish"] = str(r["finish"])
+        if isinstance(r.get("render_studio"), dict):
+            spec["studio"] = True                # Render Studio's own settings are in the file too
         if spec.get("color") or spec.get("rgb"):
             out.append(spec)
     return out
@@ -517,6 +536,85 @@ def _file_size(p: Path) -> int:
         return 0
 
 
+def _light_items(d: Path, files, root: Path) -> tuple[list[Item], set]:
+    """The saved lights of folder ``d``, and the profiles that are theirs (not listed again on their own)."""
+    items, used = [], set()
+    for fn in files:
+        if not fn.lower().endswith(lights.SUFFIX):
+            continue
+        light = lights.read(d / fn)
+        if light is None:
+            continue
+        if light.get("ies"):
+            used.add(Path(light["ies"]).name)
+        light.pop("blender", None)               # (it can be big: read again when the light is used)
+        items.append(Item(light["name"], d / fn, None, root, light=light, size=_file_size(d / fn)))
+    return items, used
+
+
+def light_of(item: Item) -> dict | None:
+    """The light an item stands for, whole."""
+    if item.uid:
+        return dict(item.light or {})
+    if item.path.suffix.lower() == lights.SUFFIX:
+        return lights.read(item.path)
+    return lights.from_profile(extract(item) if item.member else item.path, item.name)
+
+
+def items_of(path) -> list[Item]:
+    """What one file holds, as the items a folder with it would list."""
+    path = Path(path)
+    suffix = path.suffix.lower()
+    if suffix == ".zip":
+        return _zip_items(path, path.parent)
+    if suffix in (IGMAT, SKM, RSMAT) or path.name.lower().endswith(MANIFEST_END):
+        return _manifest_items(path.parent, [path.name], path.parent)[0]
+    if suffix == lights.SUFFIX:
+        return _light_items(path.parent, [path.name], path.parent)[0]
+    item = Item(path.stem, path, None, path.parent, size=_file_size(path))
+    from .materials import IMAGE_SUFFIXES
+    if suffix in IMAGE_SUFFIXES and suffix not in HDRI_SUFFIXES:     # a picture: a material with it, one metre wide
+        return [replace(item, preview=path, maps={"color": path.name})]
+    return [item] if suffix in FILE_SUFFIXES + HDRI_SUFFIXES + (lights.IES,) else []
+
+
+# --- what was read last time ---------------------------------------------------------
+_INDEX_VERSION = 1
+
+
+def save_index(items, roots) -> None:
+    """What the folders hold, kept so that the window has something to show at once the next time."""
+    import json
+    data = {"version": _INDEX_VERSION, "roots": [str(r) for r in roots], "items": [
+        {"name": i.name, "path": str(i.path), "preview": str(i.preview) if i.preview else None,
+         "folder": str(i.folder) if i.folder else None, "member": i.member, "maps": i.maps, "spec": i.spec,
+         "light": i.light, "size": i.size} for i in items]}
+    path = home() / "index.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
+
+
+def load_index(roots) -> list[Item] | None:
+    """The items of ``roots`` as they were; None when nothing was kept."""
+    import json
+    known = {str(r) for r in roots}
+    try:
+        data = json.loads((home() / "index.json").read_text(encoding="utf-8"))
+        if data["version"] != _INDEX_VERSION:
+            return None
+        return [Item(i["name"], Path(i["path"]), Path(i["preview"]) if i["preview"] else None, Path(i["folder"]),
+                     member=i["member"], maps=i["maps"], spec=i["spec"], light=i["light"], size=int(i["size"]))
+                for i in data["items"] if i["folder"] in known]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def in_order(items) -> list[Item]:
+    return sorted(items, key=lambda i: (i.name.lower(), i.key.lower()))
+
+
 def scan(folder: Path | None = None) -> list[Item]:
     """The models, backgrounds and material sets under ``folder``
     (subfolders and zips included), by name; with no folder, those of every
@@ -531,7 +629,7 @@ def scan(folder: Path | None = None) -> list[Item]:
         model_dirs: set = set()
         for dirpath, _dirs, files in os.walk(root):
             d = Path(dirpath)
-            if any(fn.lower().endswith((".gltf", ".glb")) for fn in files):
+            if any(fn.lower().endswith((".gltf", ".glb", ".obj", ".dae")) for fn in files):
                 model_dirs.add(d)
             # a model's textures (in its folder or below) are not materials
             has_model = d in model_dirs or any(q in model_dirs for q in d.parents)
@@ -541,6 +639,8 @@ def scan(folder: Path | None = None) -> list[Item]:
                       and fn not in used]
             loose = [] if has_model else materials.find_sets(images)
             in_sets = {n for m in loose for n in m.values()}
+            shone, profiles = _light_items(d, files, root)
+            found += shone
             for fn in files:
                 p = d / fn
                 suffix = p.suffix.lower()
@@ -550,6 +650,9 @@ def scan(folder: Path | None = None) -> list[Item]:
                     prev = next((p.with_suffix(s) for s in PREVIEW_SUFFIXES
                                  if p.with_suffix(s).is_file()), None)
                     found.append(Item(p.stem, p, prev, root, size=_file_size(p)))
+                elif suffix == lights.IES and fn not in profiles:
+                    prev = next((p.with_suffix(s) for s in PREVIEW_SUFFIXES if p.with_suffix(s).is_file()), None)
+                    found.append(Item(p.stem, p, prev, root, size=_file_size(p)))
                 elif suffix == ".zip":
                     found += _zip_items(p, root)
             for maps in loose:
@@ -558,7 +661,7 @@ def scan(folder: Path | None = None) -> list[Item]:
                                   root, maps=maps,
                                   size=sum(_file_size(d / m) for m in maps.values())))
         items += found
-    return sorted(items, key=lambda i: (i.name.lower(), i.key.lower()))
+    return in_order(items)
 
 
 def read_member(path, member: str, limit: int | None = None) -> bytes | None:
@@ -590,13 +693,16 @@ def preview_bytes(item: Item) -> bytes | None:
 
 def extract(item: Item) -> Path:
     """The model inside a zip, taken out to the extension's folder (once),
-    for the importer. Only that one file is written."""
+    for the importer. Only that one file is written, or, for a format whose
+    pictures are files of their own, what is in its folder of the zip."""
     import hashlib
 
     from .online import safe_name
     tag = hashlib.sha1(f"{item.path}|{item.path.stat().st_mtime}".encode()).hexdigest()[:10]
     out_dir = home() / "extracted" / f"{safe_name(item.path.stem)}_{tag}"
     out = out_dir / Path(item.member.replace("\\", "/").split("/")[-1]).name
+    if not out.is_file() and out.suffix.lower() in WITH_FILES:
+        return _extract_folder(item, out_dir)
     if not out.is_file():
         data = read_member(item.path, item.member)
         if data is None:
@@ -604,6 +710,29 @@ def extract(item: Item) -> Path:
         out_dir.mkdir(parents=True, exist_ok=True)
         out.write_bytes(data)
     return out
+
+
+def _extract_folder(item: Item, out_dir: Path) -> Path:
+    import zipfile
+
+    from .online import safe_target
+    member = item.member.replace("\\", "/")
+    base = member.rsplit("/", 1)[0] + "/" if "/" in member else ""
+    with zipfile.ZipFile(item.path) as z:
+        infos = [i for i in z.infolist() if not i.is_dir() and i.filename.replace("\\", "/").startswith(base)]
+        if len(infos) > MAX_ZIP_MEMBERS or sum(i.file_size for i in infos) > MAX_UNZIPPED:
+            raise OSError(f"{item.path.name} holds too much to be one model")
+        main = None
+        # the model last: while it is missing, the folder is not taken for whole
+        for info in sorted(infos, key=lambda i: i.filename == item.member):
+            target = safe_target(out_dir, info.filename.replace("\\", "/")[len(base):])
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(z.read(info))
+            if info.filename == item.member:
+                main = target
+    if main is None:
+        raise OSError(f"cannot read {item.member} in {item.path.name}")
+    return main
 
 
 def material_files(item: Item) -> tuple[Path, dict]:
@@ -738,7 +867,31 @@ def save_material(name: str, color_path=None, maps=None, size_m=(1.0, 1.0), rgb=
     return manifest, True
 
 
-def _save_scene_material_igmat(mat, dest: Path | None = None):
+def save_light(name: str, light: dict, dest: Path | None = None):
+    """A light into the catalog, with its profile. Returns ``(file, newly saved)``."""
+    from .online import safe_name
+    out_dir = Path(dest) if dest is not None else _target_dir("lights", name)
+    path = out_dir / (safe_name(name) + lights.SUFFIX)
+    if path.is_file():
+        return path, False
+    return lights.write(out_dir, name, light), True
+
+
+def keep_file(source, kind: str):
+    """A copy of one file (of one that stands on its own) in the catalog. Returns ``(file, newly saved)``."""
+    from .online import safe_name
+    source = Path(source)
+    out_dir = _target_dir(kind, source.stem)
+    target = out_dir / (safe_name(source.stem) + source.suffix.lower())
+    if target.is_file():
+        return target, False
+    out_dir.mkdir(parents=True, exist_ok=True)
+    import shutil
+    shutil.copy2(source, target)
+    return target, True
+
+
+def _save_scene_material_igmat(mat, dest: Path | None = None, writer=None):
     """The material of the drawing as one ``.igmat`` — IngeTrazo's own file: its picture inside (with the tile size, rotation and
     tint), its colour, translucency and finish; IngeTrazo's own **Import…** takes it too. Only for a material with no maps beside
     its picture (normal, roughness…: the ``.pbr.json`` folder keeps those) and in an IngeTrazo that has the format (0.6.3); else
@@ -764,20 +917,23 @@ def _save_scene_material_igmat(mat, dest: Path | None = None):
     if path.is_file() or (out_dir / (online.safe_name(mat.name) + MANIFEST_END)).is_file():
         return path, False
     out_dir.mkdir(parents=True, exist_ok=True)
+    if writer is not None and writer(mat.name, path):
+        return path, True                        # Render Studio wrote it, with its settings for the material
     igmat.save_materials(path, [Material(mat.name, color=tuple(color) if color is not None else None,
                                          texture=tex or None, opacity=getattr(mat, "opacity", None),
                                          finish=getattr(mat, "finish", None))])
     return path, True
 
 
-def save_scene_material(mat, make_preview=None, dest: Path | None = None):
+def save_scene_material(mat, make_preview=None, dest: Path | None = None, writer=None):
     """A material of the drawing (``core.materials.Material``) into the
     catalog: one ``.igmat`` when IngeTrazo has that format and the material
     has no maps beside its picture, else a folder with a ``.pbr.json``
     manifest (a plain colour then gets the picture ``make_preview(color,
-    opacity, finish)`` returns, as PNG bytes). Returns ``(file, newly saved)``."""
+    opacity, finish)`` returns, as PNG bytes). ``writer(name, path)`` writes the
+    ``.igmat`` instead, when it can (it answers whether it did). Returns ``(file, newly saved)``."""
     from . import online
-    saved = _save_scene_material_igmat(mat, dest)
+    saved = _save_scene_material_igmat(mat, dest, writer)
     if saved is not None:
         return saved
     tex = getattr(mat, "texture", None) or {}
@@ -821,6 +977,11 @@ def save_online(kind: str, name: str, main, size_m=(1.0, 1.0), source: str = "",
     target = out_dir / main.name
     if target.is_file():
         return target, False
+    if kind == "lights":
+        light = lights.from_profile(main, name)
+        if light is None:
+            raise ValueError("the profile cannot be read")
+        return save_light(name, light)
     if kind == "models":                # the .gltf with the files it refers to
         shutil.copytree(main.parent, out_dir, dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns(".complete"))

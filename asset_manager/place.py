@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Putting things in the drawing: a component built from a file (.igz,
-.skp, .gltf) or a copy of one already there, handed to IngeTrazo's own
+.skp, .gltf, .glb, .obj, .dae, .stl, .dxf, .dwg) or a copy of one already there, handed to IngeTrazo's own
 placement tool — it follows the cursor and a click drops it, one undo step
 — or dragged from the panel and dropped on the view."""
 from __future__ import annotations
@@ -183,18 +183,120 @@ def read_file(viewport, path):
                                   "extension (skp_dc_import)."))
     elif suffix in (".gltf", ".glb"):
         from formats import glb
-        glb.load_glb(temp, path, progress=scaled(cb, 0.0, 1.0, tr("Reading {name}…", name=path.name)))
-        try:
-            from . import gltf_names
-            gltf_names.name_materials(temp, path)       # paints named after the model
-        except Exception:  # noqa: BLE001 - names are a nicety: the model still comes in
-            _log.exception("could not name the materials of %s", path.name)
+        told = scaled(cb, 0.0, 1.0, tr("Reading {name}…", name=path.name))
+        glb.load_glb(temp, plain_glb_of(path) if suffix == ".glb" else path, progress=told)
+    elif suffix in (".obj", ".stl", ".dae", ".dxf", ".dwg"):
+        _read_foreign(temp, path, suffix, cb)
     else:
         raise ValueError(tr("{name}: not a model this panel can insert", name=path.name))
+    try:
+        from . import gltf_names
+        gltf_names.name_materials(temp, path)           # paints without a name, named after the model
+    except Exception:  # noqa: BLE001 - names are a nicety: the model still comes in
+        _log.exception("could not name the materials of %s", path.name)
     end = getattr(viewport, "end_group_edit", None)
     if callable(end):
         end()
     return temp
+
+
+_note = ""
+
+
+def take_note() -> str:
+    """What there was to say about the file read last (once)."""
+    global _note
+    said, _note = _note, ""
+    return said
+
+
+#: metres per unit -> its name
+UNITS = {1.0: "metres", 0.01: "centimetres", 0.001: "millimetres", 0.0254: "inches", 0.3048: "feet"}
+
+
+def plain_glb_of(path: Path) -> Path:
+    """``path``, or a copy of it IngeTrazo can read when its meshes are Draco-compressed (or its pictures WebP)."""
+    import hashlib
+    import json
+    import struct
+
+    from . import catalog
+    with open(path, "rb") as fh:
+        head = fh.read(20)
+        if len(head) < 20 or head[:4] != b"glTF":
+            return path
+        size = struct.unpack_from("<I", head, 12)[0]
+        try:
+            needed = json.loads(fh.read(size)).get("extensionsRequired") or []
+        except (ValueError, AttributeError):
+            return path
+    if not {"KHR_draco_mesh_compression", "EXT_texture_webp"} & set(needed):
+        return path
+    from . import plain_glb
+    stat = path.stat()
+    tag = hashlib.sha1(f"{path}|{stat.st_mtime}|{stat.st_size}".encode()).hexdigest()[:12]
+    out = catalog.home() / "extracted" / f"plain_{tag}" / path.name
+    if not out.is_file():
+        data = plain_glb.convert(path.read_bytes())
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(data)
+    return out
+
+
+def _span(scene) -> float:
+    """The longest side of the box round everything in ``scene``."""
+    import numpy as np
+    from core.group import placement_points
+    parts = [np.array([(v.position.x(), v.position.y(), v.position.z()) for v in scene.mesh.vertices]).reshape(-1, 3)]
+    parts += [np.asarray(placement_points(g)).reshape(-1, 3) for g in scene.groups]
+    points = np.concatenate(parts)
+    return float((points.max(axis=0) - points.min(axis=0)).max()) if len(points) else 0.0
+
+
+def _read_foreign(temp, path: Path, suffix: str, cb) -> None:
+    """A model of another program into ``temp``. Where the file does not say its units they are worked out from its size
+    (and said, with the size it comes in at)."""
+    global _note
+    from core.scene import Scene
+
+    from .progress import in_thread, scaled
+    told = scaled(cb, 0.0, 1.0, tr("Reading {name}…", name=path.name))
+    scale = None
+    if suffix == ".dae":
+        from formats import dae
+        dae.load_dae(temp, path, progress=told)
+    elif suffix == ".obj":
+        from formats import obj
+        scale = obj.OBJ_UNITS[obj.suggest_unit(path)]
+        obj.load_obj(temp, path, progress=told, scale=scale)
+    elif suffix == ".stl":
+        from formats import stl
+        probe = Scene()                          # as if in metres, to see how big it is
+        stl.load_stl(probe, path)
+        span = _span(probe)
+        scale = 0.001 if span > 20 else 1.0      # (an .stl is nearly always in millimetres)
+        stl.load_stl(temp, path, progress=told, scale=scale)
+    else:
+        from formats import dwg_bridge, dxf_in
+        drawing = path
+
+        def open_it():
+            nonlocal drawing
+            if suffix == ".dwg":
+                drawing = dwg_bridge.dwg_to_dxf(path)
+            return dxf_in.open_document(drawing)
+        try:
+            doc = in_thread(open_it, scaled(cb, 0.0, 0.5), tr("Reading {name}…", name=path.name))
+        finally:
+            if drawing != path:
+                dwg_bridge.discard_temp_dxf(drawing)
+        scale = dxf_in.suggest_unit_scale(doc)[0] or 1.0
+        dxf_in.load_dxf(temp, path, progress=scaled(cb, 0.5, 1.0, tr("Building the parts…")), scale=scale, doc=doc,
+                        name=path.stem)
+    if scale is not None:
+        unit = next((n for m, n in UNITS.items() if abs(m - scale) < 1e-9), "")
+        if unit:
+            _note = tr("Read in {unit}: {size:.2f} m across.", unit=tr(unit), size=_span(temp))
 
 
 def materialize(info: dict) -> bool:
@@ -232,16 +334,30 @@ def origin_of(group):
 
 
 # --- placing ---------------------------------------------------------------------
+def show_box(tool, group) -> None:
+    """The placement tool in hand shows the box ``group`` takes up. By itself it draws the first 2,000 edges of the model: one
+    with more looked as if part of it were missing."""
+    if group is None or getattr(tool, "_group", None) is not group or not hasattr(tool, "_bbox_segments"):
+        return                                           # (another tool, or an IngeTrazo that does it another way)
+    try:
+        tool._segments = tool._bbox_segments(group) or tool._segments
+    except Exception:  # noqa: BLE001 - only how it looks on the way
+        _log.exception("no box for the model in hand")
+
+
 def start_place(window, group, anchor=None):
     """Hand ``group`` to the placement tool: it follows the cursor and a
     click drops it (Esc cancels)."""
     fn = getattr(window, "_start_place", None)
     if callable(fn):
         fn(group, anchor=anchor)
+        show_box(getattr(window.viewport, "active_tool", None), group)
         return
     from tools.place_group import PlaceGroupTool
     vp = window.viewport
-    vp.set_active_tool(PlaceGroupTool(group, anchor=anchor))
+    tool = PlaceGroupTool(group, anchor=anchor)
+    show_box(tool, group)
+    vp.set_active_tool(tool)
     vp.update()
 
 
@@ -374,6 +490,7 @@ class DropOnView(QObject):
             raise RuntimeError("the model has no geometry")
         self._vp = vp
         self._tool = PlaceGroupTool(self._group, anchor=self._anchor)
+        show_box(self._tool, self._group)
         vp.set_active_tool(self._tool)
 
     def _ctx(self, vp, ev):

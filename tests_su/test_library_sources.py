@@ -1,0 +1,172 @@
+"""The Library's sources, its lights, the files «File…» takes and the index of the catalog. Offscreen, no network.
+argv: <ingetrazo-src> <folder holding asset_manager>"""
+import json, os, pathlib, struct, sys, tempfile, zipfile
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+home = tempfile.mkdtemp(); os.environ["ASSET_MANAGER_HOME"] = home
+SRC, EXT = [os.path.abspath(a) for a in sys.argv[1:3]]
+sys.path[:0] = [SRC, EXT]
+from PySide6.QtCore import QCoreApplication, QSettings, Qt
+from PySide6.QtGui import QColor, QImage
+from PySide6.QtWidgets import QApplication, QWidget
+QCoreApplication.setOrganizationName("asset_manager_test")
+QCoreApplication.setApplicationName(f"s{os.getpid()}")
+QSettings.setDefaultFormat(QSettings.IniFormat)
+QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, home)
+qa = QApplication.instance() or QApplication([])
+from core.scene import Scene
+from core.materials import Material
+from asset_manager import catalog, light_profiles, lights, place, sources, studio
+from asset_manager.panel import AssetPanel
+
+fails = []
+def ok(c, w):
+    print(("PASS " if c else "FAIL ") + w, flush=True)
+    if not c: fails.append(w)
+
+class Win(QWidget):
+    def __init__(self): super().__init__(); self.placed = []
+    def _activate_tool(self, name): pass
+    def _start_place(self, group, anchor=None): self.placed.append(group)
+class VP(QWidget):
+    def __init__(self, win): super().__init__(win); self.scene = scene; self.history = None
+    def set_active_tool(self, t): pass
+    def flash_status(self, *a): pass
+    def notify_scene_changed(self): pass
+    def update(self): pass
+scene = Scene(); scene.materials["Vermell"] = Material("Vermell", color=(1.0, 0.0, 0.0))
+win = Win(); vp = VP(win); win.viewport = vp
+class App:
+    api_version = 2
+    def __init__(self): self.scene = scene; self.window = win; self.viewport = vp
+    def on_document_changed(self, fn): pass
+
+tmp = pathlib.Path(tempfile.mkdtemp())
+IES = "IESNA:LM-63-1995\n[TEST] x\nTILT=NONE\n1 1000 1 5 1 1 2 0.1 0.1 0\n1 1 10\n0 22.5 45 67.5 90\n0\n1000 900 600 200 0\n"
+(tmp / "foco.ies").write_text(IES)
+
+# --- the profile and the saved light
+profile = lights.read_ies(tmp / "foco.ies")
+ok(profile is not None and 2400 < profile["flux"] < 2700, f"a profile is read, with its lumens ({profile and profile['flux']:.0f})")
+(tmp / "dolent.ies").write_text("TILT=NONE\n1 2 3"); ok(lights.read_ies(tmp / "dolent.ies") is None, "a broken one is refused")
+light = {"id": "abc", "pos": [1, 2, 3], "type": "spot", "name": "x", "power": 700.0, "unit": "lm", "kelvin": 3000, "spot_angle": 40.0, "ies": str(tmp / "foco.ies")}
+path, fresh = catalog.save_light("Focus menjador", light)
+doc = json.loads(path.read_text(encoding="utf-8"))
+ok(fresh and path.suffix == ".rslight" and doc["light"]["ies"] == "foco.ies" and (path.parent / "foco.ies").is_file()
+   and "pos" not in doc["light"] and "id" not in doc["light"], "a light is kept with its profile beside it, without its place")
+ok(str(tmp) not in path.read_text(encoding="utf-8"), "…and no path of this computer")
+ok(lights.read(path)["ies"] == str(path.parent / "foco.ies"), "…whose path is made whole when it is read")
+doc["light"]["ies"] = "../../secret.ies"; (tmp / "mal.rslight").write_text(json.dumps(doc))
+ok(lights.read(tmp / "mal.rslight")["ies"] == "", "a profile outside its folder is not followed")
+ok(catalog.save_light("Focus menjador", light)[1] is False, "the same name twice is not saved twice")
+found = [i for i in catalog.scan() if i.is_light]
+ok([i.name for i in found] == ["Focus menjador"] and found[0].type_key == "light", f"the catalog lists it once, not its profile too ({[i.name for i in found]})")
+for kind in lights.TYPES:
+    pm = lights.picture({"type": kind, "kelvin": 3000, "power": 1.0}, 80)
+    im = pm.toImage(); ok(any(im.pixelColor(x, y).value() > 150 for x in range(0, 80, 2) for y in range(0, 80, 2)), f"a picture for a {kind}")
+ok(not lights.picture(light, 80).isNull(), "…and one from a profile")
+
+# --- the window's lights tab, with Render Studio and without it
+panel = AssetPanel(App())
+def settle(): qa.processEvents(); assert panel.reader.wait()
+panel.resize(300, 700); panel.show(); settle()
+page = panel.pages["lights"]
+def names(p=page): return [p.list.item(i).text() for i in range(p.list.count())]
+panel.show_kind("lights"); settle()
+ok(panel.current_page() is page and panel.tab_row.currentIndex() == 3 and names() == ["Focus menjador"], f"the Lights tab ({names()})")
+page.list.setCurrentRow(0); page.insert()
+ok("Render Studio" in panel.status.text(), "without Render Studio it says what is missing")
+class Link:
+    def __init__(self): self.put = []
+    def drawing_lights(self): return [{"id": "q", "name": "Penjant", "light": {"type": "point", "power": 800.0, "unit": "lm", "kelvin": 2700}}]
+    def ready_lights(self): return [{"id": "bulb", "name": "Bulb", "light": {"type": "point", "power": 800.0, "unit": "lm", "kelvin": 2700}},
+                                    {"id": "sun", "name": "Extra sun", "light": {"type": "sun", "power": 3.0, "kelvin": 5500}}]
+    def place_light(self, light): self.put.append(light); return True
+    def material_to_file(self, name, p): return False
+    def has_settings(self, name): return False
+link = Link(); studio.link = lambda: link
+page.insert(); ok(link.put[-1]["spot_angle"] == 40.0 and link.put[-1]["ies"].endswith("foco.ies"), "Insert gives Render Studio the light, whole")
+page.set_source("drawing"); ok(names() == ["Penjant"], "the drawing's lights")
+page.list.setCurrentRow(0); page.save(); settle()
+ok((catalog.default_folder() / "Lights").rglob("Penjant.rslight") and any(i.name == "Penjant" for i in panel._cat_items), "Save keeps one in the catalog")
+page.set_source("ready"); ok(names() == ["Bulb", "Extra sun"] and page.category.count() == 3, f"the ready-made ones, by kind ({names()})")
+page.open_file(str(tmp / "foco.ies"))
+ok(link.put[-1]["type"] == "point" and link.put[-1]["power"] == round(profile["flux"]), "«File…» with a profile: a light of its lumens")
+page.open_file(str(tmp / "foco.ies"), keep=True); settle()
+ok(any(i.name == "foco" and i.light for i in panel._cat_items), "…and kept in the catalog as a light")
+
+# --- the pack of profiles
+pack = tmp / "pack.zip"
+with zipfile.ZipFile(pack, "w") as z:
+    z.writestr("Lib/IES/Cinema_Spot.rma/a.ies", IES); z.writestr("Lib/IES/Cinema_Spot.rma/asset_100.png", b"png")
+    z.writestr("__MACOSX/Lib/IES/Cinema_Spot.rma/._a.ies", b"junk"); z.writestr("Lib/IES/Bad.rma/b.ies", "nothing")
+entries = light_profiles.unpack(pack.read_bytes(), light_profiles.cache_root())
+ok([e["name"] for e in entries] == ["Cinema Spot"] and entries[0]["lumens"] == round(profile["flux"]), f"the pack's readable profiles only ({entries})")
+src = light_profiles.Source(); asked = []
+src.client.get = lambda url, done, **k: (asked.append(url), done(pack.read_bytes(), ""))
+got = []; src.listing("lights", lambda i, e: got.append((i, e))); src.listing("lights", lambda i, e: got.append((i, e)))
+ok(len(asked) == 1 and got[0] == got[1], "fetched once, then from the disk")
+panel._sources["light_profiles"] = src
+page.set_source("online:light_profiles"); qa.processEvents()
+ok(names() == ["Cinema Spot"] and not page.res.isVisibleTo(panel), "…listed, with no size to choose")
+page.list.setCurrentRow(0); page.insert(); ok(link.put[-1]["name"] == "Cinema Spot", "…and put in the drawing")
+page.save(); settle(); ok(any(i.name == "Cinema Spot" and i.light for i in panel._cat_items), "…and kept")
+
+# --- another extension's source
+class Shop(sources.Source):
+    key, label, kinds, resolutions = "shop", "Shop", ("models",), ()
+    can_save = can_export = False
+    notice = "Personal use only."
+    def listing(self, kind, done, refresh=False): done([{"id": "1", "name": "Taula", "categories": [], "tags": []}], "")
+models = panel.pages["models"]
+sources.register(Shop); ok(models.source.findData("online:shop") >= 0 and panel.pages["materials"].source.findData("online:shop") < 0, "another extension's source shows where it has something")
+panel.show_kind("models"); models.set_source("online:shop"); qa.processEvents(); models.list.setCurrentRow(0)
+ok(names(models) == ["Taula"] and not models.save_btn.isEnabled() and not models.export_btn.isEnabled() and models.insert_btn.isEnabled()
+   and "Personal use only." in models.info.text(), "…with only what its terms allow, and its notice")
+sources.unregister("shop"); qa.processEvents()
+ok(models.source.findData("online:shop") < 0 and models.where == "cat:", "…and goes with it")
+try: sources.register(type("Bad", (sources.Source,), {"key": "polyhaven", "kinds": ("models",)})); ok(False, "a built-in source cannot be taken over")
+except ValueError: ok(True, "a built-in source cannot be taken over")
+
+# --- files of other programs
+cube = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(0,0,1),(1,0,1),(1,1,1),(0,1,1)]
+quads = [(1,4,3,2),(5,6,7,8),(1,2,6,5),(2,3,7,6),(3,4,8,7),(4,1,5,8)]
+(tmp / "cub.obj").write_text("".join(f"v {x*500} {y*500} {z*500}\n" for x, y, z in cube) + "".join("f " + " ".join(map(str, q)) + "\n" for q in quads))
+def stl(p, k):
+    out = [b"\0" * 80, struct.pack("<I", 12)]
+    for q in quads:
+        for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
+            out.append(struct.pack("<12fH", 0, 0, 0, *(c * k for i in t for c in cube[i - 1]), 0))
+    p.write_bytes(b"".join(out))
+stl(tmp / "peça.stl", 500.0); stl(tmp / "metres.stl", 2.0)
+import ezdxf
+d = ezdxf.new(); d.header["$INSUNITS"] = 5; d.modelspace().add_line((0, 0), (100, 0)); d.modelspace().add_line((100, 0), (100, 50)); d.saveas(tmp / "planta.dxf")
+def span(name):
+    win.placed.clear(); models.open_file(str(tmp / name)); g = win.placed[-1] if win.placed else None
+    if g is None: return None
+    from core.group import placement_points
+    import numpy as np
+    pts = np.asarray(placement_points(g)).reshape(-1, 3); return round(float((pts.max(axis=0) - pts.min(axis=0)).max()), 3)
+for name, want in (("cub.obj", 5.0), ("peça.stl", 0.5), ("metres.stl", 2.0), ("planta.dxf", 1.0)):
+    size = span(name); ok(size == want, f"{name}: {want} m across ({size}; {panel.status.text()})")
+models.open_file(str(tmp / "cub.obj"), keep=True); settle()
+kept = [i for i in panel._cat_items if i.name == "cub"]
+ok(len(kept) == 1 and kept[0].path.suffix == ".igz" and kept[0].path.with_suffix(".png").is_file(), "kept in the catalog as an .igz with its picture")
+with zipfile.ZipFile(tmp / "amb.zip", "w") as z:
+    z.write(tmp / "cub.obj", "m/cub.obj"); z.writestr("m/cub.mtl", "newmtl a\n"); z.writestr("altre/x.txt", "x")
+item = next(i for i in catalog.items_of(tmp / "amb.zip") if i.type_key == "model")
+out = catalog.extract(item); ok(out.name == "cub.obj" and (out.parent / "cub.mtl").is_file() and not (out.parent / "x.txt").exists(), "a model in a .zip comes out with what is beside it")
+img = QImage(16, 16, QImage.Format_RGB32); img.fill(QColor(90, 60, 30)); img.save(str(tmp / "fusta.png"))
+mats = panel.pages["materials"]; mats.open_file(str(tmp / "fusta.png"), keep=True); settle()
+ok(any(i.name == "fusta" and i.is_material for i in panel._cat_items), "a picture is kept as a material")
+
+# --- the index
+import time
+for _ in range(100):
+    again = catalog.load_index(catalog.folders())
+    if again and len(again) == len(panel._cat_items): break
+    time.sleep(0.05)
+ok([i.key for i in again] == [i.key for i in panel._cat_items], "what was read is there the next time before the folders are")
+other = AssetPanel(App()); other.need_catalog()
+ok(other.reader.busy and len(other._cat_items) == len(again), "…and shows at once, while they are read")
+other.reader.wait()
+print("FAILED" if fails else "ALL OK"); sys.stdout.flush(); os._exit(1 if fails else 0)

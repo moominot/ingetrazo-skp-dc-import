@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The Library tray tab: three tabs (models, materials, backgrounds), each
-looking in the drawing, the user's catalog folders or the free online sites
-(``kind_page``); what is done with an item is here."""
+"""The Library tray tab: four tabs (models, materials, backgrounds, lights), each
+looking in the drawing, the user's catalog folders or the online sources
+(``kind_page``, ``places``); what is done with an item is here."""
 from __future__ import annotations
 
 import logging
@@ -9,19 +9,19 @@ from pathlib import Path
 
 from PySide6.QtCore import QFileSystemWatcher, QMimeData, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QDrag, QIcon, QPixmap, QVector3D
-from PySide6.QtWidgets import (QApplication, QLabel, QListWidget, QMessageBox, QTabWidget,
+from PySide6.QtWidgets import (QApplication, QLabel, QListWidget, QMessageBox, QSizePolicy, QTabWidget,
                                QVBoxLayout, QWidget)
 
 from . import wheel_guard
-from . import catalog, export, inventory, kind_page, online, place, previews, stand_in, tags, thumbs
+from . import (catalog, export, inventory, kind_page, lights, online, place, places, previews, reading, sources,
+               stand_in, studio, tags, thumbs, ui)
 from .i18n import tr, translate_on_show
 
 _log = logging.getLogger(__name__)
-ICON = 80
+ICON = places.ICON
 PH_ICON = 96
 DONE_ROLE = Qt.UserRole + 1
 ORIGIN = QVector3D(0.0, 0.0, 0.0)
-kind_page.ORIGIN = ORIGIN
 PROXY_TIP = ("Insert a light envelope (its outer shape, without detail) in the model's place; the full model is kept in an .igz file "
              "next to the drawing (folder «<drawing>_proxies») and the render uses it. "
              "Good for heavy models such as trees and furniture. Dynamic components inside "
@@ -44,7 +44,7 @@ class DragList(QListWidget):
             self.setViewMode(QListWidget.IconMode)
             self.setResizeMode(QListWidget.Adjust)
             self.setMovement(QListWidget.Static)
-            self.setGridSize(QSize(icon + 28, icon + 40))
+            self.setGridSize(QSize(icon + 14, icon + 40))
             self.setWordWrap(True)
         self.setUniformItemSizes(True)
         self.setDragEnabled(True)
@@ -57,6 +57,12 @@ class DragList(QListWidget):
 
     def resizeEvent(self, ev):  # noqa: N802
         super().resizeEvent(ev)
+        if self.viewMode() == QListWidget.IconMode:                  # as many columns as fit, sharing the width
+            room = self.width() - self.verticalScrollBar().sizeHint().width() - 2 * self.frameWidth() - 2
+            least = self.iconSize().width() + 12
+            cell = QSize(max(least, room // max(1, room // least)), self.gridSize().height())
+            if cell != self.gridSize():
+                self.setGridSize(cell)
         self._lazy.start()
 
     def showEvent(self, ev):  # noqa: N802
@@ -149,12 +155,23 @@ class AssetPanel(QWidget):
         self.drop.on_error = self._say
         self.drop.watch_all()
 
+        self.reader = reading.Reader(self)
+        self.reader.done.connect(self._read)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(4, 4, 4, 4)
+        lay.setContentsMargins(6, 6, 6, 4)
+        lay.setSpacing(0)
+        # The four tabs as a row of choices, icon above the word: a tab bar would not fit a narrow tray.
+        self.tab_row = ui.ChoiceButtons([tr(t) for t in kind_page.TABS.values()], icons=kind_page.TAB_ICONS.values())
+        self.tab_row.setStyleSheet(ui.flat_style() + "QToolButton { padding: 2px; }")
+        lay.addWidget(self.tab_row)
         self.tabs = QTabWidget()
+        self.tabs.setDocumentMode(True)
+        self.tabs.tabBar().hide()
         lay.addWidget(self.tabs, 1)
         self.status = QLabel()
         self.status.setWordWrap(True)
+        self.status.setContentsMargins(0, 6, 0, 0)
+        self.status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)      # a long message must not widen the tray
         self.status.setTextInteractionFlags(Qt.TextSelectableByMouse)
         lay.addWidget(self.status)
 
@@ -162,7 +179,10 @@ class AssetPanel(QWidget):
         for kind, title in kind_page.TABS.items():
             page = self.pages[kind] = kind_page.KindPage(self, kind, DragList)
             self.tabs.addTab(page, title)
+        self.tab_row.currentIndexChanged.connect(self.tabs.setCurrentIndex)
+        self.tabs.currentChanged.connect(self.tab_row.setCurrentIndex)
         self.tabs.currentChanged.connect(self._tab_shown)
+        sources.on_change(self._sources_changed)
 
         on_changed = getattr(app, "on_document_changed", None)
         if on_changed is not None:
@@ -181,6 +201,7 @@ class AssetPanel(QWidget):
 
     def _place(self, group, anchor):
         note, self._note = self._note, ""
+        note = note or place.take_note()
         if group is None:
             if not note:
                 self._say(tr("The model has no geometry."))
@@ -275,6 +296,20 @@ class AssetPanel(QWidget):
     def _tab_shown(self, _index):
         if self.isVisible():
             self.current_page().shown()
+
+    def show_kind(self, kind):
+        """The tab of ``kind`` in view («lights», «materials»…)."""
+        if kind in self.pages:
+            self.tabs.setCurrentWidget(self.pages[kind])
+
+    def _sources_changed(self):
+        """An extension brought an online source, or took it away."""
+        self._sources = {k: s for k, s in self._sources.items() if sources.find(k) is type(s)}
+        for page in self.pages.values():
+            was = page.where
+            page.fill_sources()
+            if page.where != was and page.isVisible():
+                page.shown()
 
     def show_online(self):
         """The tab in view looks at its first free online site."""
@@ -385,27 +420,53 @@ class AssetPanel(QWidget):
             if not page.is_online and not page.is_drawing:
                 page.fill()
 
+    def need_catalog(self):
+        """The catalog is about to be looked at. The first time, what was read the last time shows at once, and the
+        folders are read again behind it."""
+        if self._cat_items is None:
+            self._cat_items = catalog.load_index(catalog.folders()) or []
+            self.refresh_catalog()
+
     def refresh_catalog(self):
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        try:
-            self._cat_items = catalog.scan()
-        finally:
-            QApplication.restoreOverrideCursor()
-        self._known = {i.key for i in self._cat_items}
-        self._new_paths &= self._known      # what arrived before the first look stays marked
+        """Read every folder again, in the background."""
+        self._cat_items = self._cat_items or []
         for page in self.pages.values():
             page.fill_sources()
+        self.reader.read(catalog.folders(), "all")
         self._fill_pages()
-        self.start_watching()
+
+    def _read(self, reason, found, folders):
+        """The reader is back: ``found`` = {root: its items}."""
+        fresh = [i for items in found.values() for i in items]
+        keys = {i.key for i in fresh}
+        if self._watcher is None or reason != "start" or folders:
+            self.start_watching(folders)
+        if reason == "start":                    # at the start: what there is already is not new
+            self._known |= keys
+            return
+        if reason == "watched":
+            added = [i for i in fresh if i.key not in self._known]
+            self._new_paths = {p for p in self._new_paths if p in keys or p not in self._known} | {i.key for i in added}
+            self._known |= keys
+            if added:
+                names = ", ".join(i.name for i in added[:4]) + (" …" if len(added) > 4 else "")
+                self._say(tr("New in the catalog: {names}", names=names))
+            if self._cat_items is None:          # the catalog was not looked at yet
+                return
+        roots = {str(f) for f in catalog.folders()}
+        others = [i for i in self._cat_items or [] if str(i.folder) not in found and str(i.folder) in roots]
+        self._cat_items = catalog.in_order(others + [i for i in fresh if str(i.folder) in roots])
+        if reason == "all":
+            self._known = {i.key for i in self._cat_items}
+            self._new_paths &= self._known       # what arrived before the first look stays marked
+        reading.save_index_later(list(self._cat_items), sorted(roots))
+        self._fill_pages()
 
     def _init_watch(self):
         """At start: know what the watched folders hold, and watch them
         (without reading every catalog folder, which may be on a network)."""
-        if self._watcher is not None:
-            return
-        for root in catalog.watched():
-            self._known |= {i.key for i in catalog.scan(root)}
-        self.start_watching()
+        if self._watcher is None:
+            self.reader.read(catalog.watched(), "start")
 
     @staticmethod
     def _item_tip(item) -> str:
@@ -434,6 +495,15 @@ class AssetPanel(QWidget):
             what = ", ".join(sorted(item.maps)) if item.maps else "plain colour"
             return (f"{where}\nMaterial: {what}\n"
                     "Double-click or Insert: paint with it")
+        if item.is_light:
+            if item.light is None:
+                return f"{where}\n" + tr("Light profile (IES)")
+            parts = [item.name] if item.uid else [where]
+            parts.append(" · ".join([tr({"point": "Point light", "spot": "Spot", "area": "Area light",
+                                         "sun": "Sun"}.get(item.light.get("type"), "Light")),
+                                     lights.power_text(item.light)]
+                                    + ([f"{item.light['kelvin']} K"] if item.light.get("kelvin") else [])))
+            return "\n".join(parts)
         if item.is_hdri:
             return f"{where}\nDouble-click or Insert: use as the 360° background"
         return where
@@ -441,6 +511,11 @@ class AssetPanel(QWidget):
     def _catalog_icon(self, it):
         item = it.data(Qt.UserRole)
         pm = QPixmap()
+        if item.is_light:
+            light = item.light if item.light is not None else catalog.light_of(item)
+            if light is not None:
+                it.setIcon(QIcon(lights.picture(light, ICON)))
+            return
         plain = (item.spec is not None and not item.maps) or (
             item.scene_mat is not None and not getattr(item.scene_mat, "texture", None))
         if item.scene_mat is not None and not plain:
@@ -501,18 +576,19 @@ class AssetPanel(QWidget):
                          "with «+» and watch it, so downloaded models show here at once."))
 
     # --- watching folders ----------------------------------------------------------
-    def start_watching(self):
+    def start_watching(self, folders=None):
         """Watch the folders marked «real time» (and the folders inside
-        them); a change reads them again a moment later."""
+        them, as ``folders`` = {root: [folder, …]} has them); a change reads them again a moment later."""
         if self._watcher is None:
             self._watcher = QFileSystemWatcher(self)
             self._watcher.directoryChanged.connect(lambda _p: self._watch_timer.start())
         old = self._watcher.directories()
         if old:
             self._watcher.removePaths(old)
+        self._dirs = {**getattr(self, "_dirs", {}), **(folders or {})}
         dirs = []
         for root in catalog.watched():
-            dirs += [str(d) for d in catalog.subfolders(root)]
+            dirs += self._dirs.get(str(root)) or ([str(root)] if root.is_dir() else [])
         if dirs:
             self._watcher.addPaths(dirs)
         return dirs
@@ -521,28 +597,93 @@ class AssetPanel(QWidget):
         """A watched folder changed: read the watched folders again and
         mark what is new."""
         roots = catalog.watched()
-        if not roots:
+        if roots:
+            self.reader.read(roots, "watched")
+
+    # --- using an item ------------------------------------------------------------------
+    def use_item(self, kind, item, proxy=False):
+        """What «Insert» does with an item of the catalog, or with a file just chosen."""
+        if kind == "materials":
+            self.paint_with_item(item)
+        elif kind == "hdris":
+            self._use_hdri(item.path, {"name": item.name})
+        elif kind == "lights":
+            self.put_light(item)
+        else:
+            self._place(self._build_from(export.model_files(item), proxy=proxy), ORIGIN)
+
+    def keep_item(self, kind, item):
+        """A file into the catalog. A model whose pictures are other files, or of a format that does not say its units,
+        is kept as an .igz: one file, with a picture of it."""
+        if kind == "lights" and not item.uid:
+            light = catalog.light_of(item)
+            if light is None:
+                raise ValueError(tr("the profile cannot be read"))
+            self.keep_light(item.name, light)
             return
-        fresh = []
-        for root in roots:
-            fresh += catalog.scan(root)
-        fresh_paths = {i.key for i in fresh}
-        added = [i for i in fresh if i.key not in self._known]
-        if added:
-            names = ", ".join(i.name for i in added[:4]) + (" …" if len(added) > 4 else "")
-            self._say(tr("New in the catalog: {names}", names=names))
-        if self._cat_items is None:         # the catalog tab was not opened yet
-            self._known |= fresh_paths
-            self._new_paths |= {i.key for i in added}
-            self.start_watching()
+        if kind == "materials" and item.maps and item.path.suffix.lower() not in catalog.ZIP_LIKE:
+            color, maps = catalog.material_files(item)
+            path, fresh = catalog.save_material(item.name, color, maps, catalog.material_size(item), source="file",
+                                                opacity=(item.spec or {}).get("opacity"),
+                                                finish=(item.spec or {}).get("finish"))
+        elif kind == "models" and item.path.suffix.lower() not in (".igz", ".skp", ".zip"):
+            path = catalog.default_folder() / catalog.SAVE_DIRS["models"] / online.safe_name(item.name)
+            path = path / (path.name + ".igz")
+            fresh = not path.is_file()
+            if fresh:
+                from . import progress
+                with progress.window(self.window(), tr("Importing {name}…", name=item.path.name)):
+                    temp = place.read_file(self._vp, item.path)
+                    group = place.component_of(temp, item.path)
+                if group is None:
+                    raise ValueError(tr("The model has no geometry."))
+                export.write_component(path, group, getattr(temp, "materials", {}) or {})
+                thumbs.render(group, 192).save(str(path.with_suffix(".png")))
+        else:
+            path, fresh = catalog.keep_file(item.path, kind)
+        if fresh:
+            self._after_catalog_save()
+            self._say(tr("«{name}» saved to the catalog.", name=item.name))
+        else:
+            self._say(tr("«{name}» is already in the catalog.", name=item.name))
+
+    # --- lights ---------------------------------------------------------------------------
+    def put_light(self, item):
+        """The light goes where the next click in the view says (Render Studio puts it)."""
+        link = studio.link()
+        if link is None:
+            self._say(tr(places.NEEDS_STUDIO))
             return
-        root_strs = {str(r) for r in roots}
-        others = [i for i in (self._cat_items or []) if str(i.folder) not in root_strs]
-        self._cat_items = sorted(others + fresh, key=lambda i: (i.name.lower(), i.key.lower()))
-        self._known = {i.key for i in self._cat_items}
-        self._new_paths = (self._new_paths & fresh_paths) | {i.key for i in added}
-        self.start_watching()               # a new subfolder is watched too
-        self._fill_pages()
+        light = catalog.light_of(item)
+        if light is None:
+            self._say(tr("Could not use «{name}»: {error}", name=item.name, error=tr("the profile cannot be read")))
+            return
+        link.place_light(light)
+        self._say(tr("«{name}» is in the drawing.", name=item.name) if light.get("type") == "sun" else
+                  tr("«{name}»: click in the view where the light goes (Esc cancels).", name=item.name))
+
+    def keep_light(self, name, light, own_tags=()):
+        """A light into the catalog (Render Studio's lights window calls this too). What was said is returned."""
+        try:
+            path, fresh = catalog.save_light(name, light)
+        except Exception as exc:  # noqa: BLE001 - say it, never crash the app
+            _log.exception("could not save %s", name)
+            self._say(tr("Could not save «{name}»: {error}", name=name, error=exc))
+            return self.status.text()
+        if fresh:
+            self._keep_tags(path, own_tags)
+            self._after_catalog_save()
+        self._say(tr("«{name}» saved to the catalog.", name=name) if fresh else
+                  tr("«{name}» is already in the catalog.", name=name))
+        return self.status.text()
+
+    def keep_material(self, name):
+        """A material of the drawing into the catalog (Render Studio's materials window calls this). Returns what was said."""
+        mat = (getattr(self._app.scene, "materials", None) or {}).get(name)
+        if mat is None:
+            return ""
+        self._save_scene_materials([mat])
+        return self.status.text()
 
     def _build_from(self, path, proxy=False):
         from . import progress
@@ -574,6 +715,8 @@ class AssetPanel(QWidget):
             spec = item.spec or {}
             if item.scene_mat is not None:
                 self.paint_scene_material(item.scene_mat)
+            elif spec.get("studio") and self._from_studio(item):
+                pass
             elif item.maps:
                 color, _maps = catalog.material_files(item)
                 self._paint_with(color, {"name": item.name}, _Size(*catalog.material_size(item)))
@@ -585,6 +728,22 @@ class AssetPanel(QWidget):
         except Exception as exc:  # noqa: BLE001 - say it, never crash the app
             _log.exception("could not use %s", item.key)
             self._say(tr("Could not use {name}: {error}", name=item.name, error=exc))
+
+    def _from_studio(self, item) -> bool:
+        """A material saved with Render Studio's settings: Render Studio brings it, whole, and the bucket takes it. One of
+        that name already in the drawing is the one used."""
+        link = studio.link()
+        have = self._app.scene.materials
+        if link is None:
+            return False
+        if item.name not in have:
+            names = link.material_from_file(str(item.path), item.name)
+            if not names or names[0] not in have:
+                return False
+            self.paint_scene_material(have[names[0]])
+        else:
+            self.paint_scene_material(have[item.name])
+        return True
 
     # =========================================================================
     # Materials of the drawing, listed in the catalog beside the saved ones
@@ -601,7 +760,7 @@ class AssetPanel(QWidget):
     def _after_catalog_save(self):
         """The catalog holds something new: read it again where it is shown."""
         if self._cat_items is not None:
-            self.refresh_catalog()
+            self.reader.read([catalog.default_folder()], "saved")
 
     def save_all_materials(self):
         self._save_scene_materials(list(getattr(self._app.scene, "materials", {}).values()))
@@ -628,16 +787,20 @@ class AssetPanel(QWidget):
         """The categories of what was just saved at ``path`` go with it."""
         if not values:
             return
-        tags.update({i.key: values for i in catalog.scan(catalog.default_folder()) if i.path == Path(path)})
+        tags.update({i.key: values for i in catalog.scan(Path(path).parent) if i.path == Path(path)})
 
     def _save_scene_materials(self, mats):
         new = have = 0
-        errors = []
+        errors, bare = [], []
+        link = studio.link()
+        writer = link.material_to_file if link is not None else None
         for m in mats:
             try:
-                path, fresh = catalog.save_scene_material(m, previews.png_bytes)
+                path, fresh = catalog.save_scene_material(m, previews.png_bytes, writer=writer)
                 if fresh:
                     self._keep_tags(path, tags.get(f"drawing:material:{m.name}"))
+                    if link is not None and Path(path).suffix.lower() != catalog.IGMAT and link.has_settings(m.name):
+                        bare.append(m.name)
             except Exception as exc:  # noqa: BLE001 - say it, never crash the app
                 _log.exception("could not save %s", m.name)
                 errors.append(f"{m.name}: {exc}")
@@ -649,6 +812,9 @@ class AssetPanel(QWidget):
         msg = tr("{n} saved to the catalog ({folder}).", n=new, folder=catalog.default_folder() / "Materials")
         if have:
             msg += " " + tr("{n} already there.", n=have)
+        if bare:
+            msg += " " + tr("Without its Render Studio settings, which a material with maps cannot carry: {names}.",
+                            names=", ".join(bare[:3]))
         if errors:
             msg += " " + tr("Could not save: {names}.", names="; ".join(errors[:3]))
         self._say(msg)
@@ -724,23 +890,21 @@ class AssetPanel(QWidget):
     def source_for(self, key):
         src = self._sources.get(key)
         if src is None:
-            mod = next(m for m in kind_page.SOURCES if m.KEY == key)
-            src = self._sources[key] = mod.Source(self)
+            src = self._sources[key] = sources.find(key)(self)
         return src
 
     def all_sources(self):
         return list(self._sources.values())
 
     def _use_hdri(self, path, e, src=None):
-        studio = next((w for w in QApplication.allWidgets()
-                       if type(w).__name__ == "StudioPanel" and hasattr(w, "set_hdri_path")), None)
-        if studio is None:
+        panel = studio.panel()
+        if panel is None:
             QApplication.clipboard().setText(str(path))
             self._say(tr("Downloaded «{name}» to {path} (path copied). The Render Studio "
                          "extension can use it as the 360° background.", name=e["name"], path=path))
             return
-        studio.set_hdri_path(str(path))
-        dock = studio
+        panel.set_hdri_path(str(path))
+        dock = panel
         while dock is not None and not hasattr(dock, "setFloating"):
             dock = dock.parentWidget()
         if dock is not None:

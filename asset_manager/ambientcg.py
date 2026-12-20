@@ -11,7 +11,7 @@ import time
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from . import online
+from . import online, sources
 
 _log = logging.getLogger(__name__)
 
@@ -23,7 +23,7 @@ ZIP = "https://ambientcg.com/get?file={id}_{res}-JPG.zip"
 HDRI_ZIP = "https://ambientcg.com/get?file={id}_{res}.zip"
 CREDIT = 'Free CC0 assets from <a href="https://ambientcg.com">ambientcg.com</a>.'
 HOSTS = ("ambientcg.com", "struffelproductions.com")
-KINDS = (("HDRIs (360° backgrounds)", "hdris"), ("Materials", "materials"))
+KINDS = ("materials", "hdris")
 #: The API's asset types of each kind. The Materials tab also lists the
 #: site's decals and atlases: they come as the same zip of maps (with an
 #: opacity map), and show up as categories of their own.
@@ -166,10 +166,11 @@ def asset_dir(aid: str, res: str, kind: str = "materials") -> Path:
     return cache_root() / kind / online.safe_name(aid) / res
 
 
-class Source:
+class Source(sources.Source):
     key, label, credit, kinds, resolutions = KEY, LABEL, CREDIT, KINDS, RESOLUTIONS
 
     def __init__(self, parent=None):
+        super().__init__(parent)
         self.client = online.Client(HOSTS, parent)
 
     def site(self, e) -> str:

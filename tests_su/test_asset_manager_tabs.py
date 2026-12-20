@@ -1,4 +1,4 @@
-"""The three-tab Library, offscreen, no network. argv: <ingetrazo-src> <folder holding asset_manager> [png dir]"""
+"""The four-tab Library, offscreen, no network. argv: <ingetrazo-src> <folder holding asset_manager> [png dir]"""
 import os, sys, tempfile, pathlib, zipfile
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 home = tempfile.mkdtemp(); os.environ["ASSET_MANAGER_HOME"] = home
@@ -17,7 +17,7 @@ from core.scene import Scene
 from core.group import Group, copy_group
 from core.mesh import Mesh
 from core.materials import Material
-from asset_manager import catalog, export, tags, kind_page, stand_in, polyhaven
+from asset_manager import catalog, export, tags, kind_page, stand_in, polyhaven, sources as asset_sources
 from asset_manager.panel import AssetPanel
 
 fails = []
@@ -73,8 +73,9 @@ class App:
     def on_document_changed(self, fn): pass
 
 panel = AssetPanel(App())
-panel.resize(340, 600); panel.show(); qa.processEvents()
-ok([panel.tabs.tabText(i) for i in range(panel.tabs.count())] == ["Models", "Materials", "Backgrounds"], "three tabs only")
+def settle(): qa.processEvents(); assert panel.reader.wait()         # the folders are read in the background
+panel.resize(340, 600); panel.show(); settle()
+ok([panel.tabs.tabText(i) for i in range(panel.tabs.count())] == ["Models", "Materials", "Backgrounds", "Lights"], "four tabs")
 models, mats, hdris = (panel.pages[k] for k in ("models", "materials", "hdris"))
 def sources(p): return [p.source.itemData(i) for i in range(p.source.count()) if p.source.itemData(i)]
 ok(sources(models)[:2] == ["drawing", "cat:"] and "cat:" + str(cat) in sources(models) and "online:polyhaven" in sources(models),
@@ -90,7 +91,7 @@ ok(names(mats) == ["Blau"], f"materials tab ({names(mats)})")
 panel.tabs.setCurrentIndex(2); qa.processEvents()
 ok(names(hdris) == ["cel"], f"backgrounds tab ({names(hdris)})")
 
-panel.tabs.setCurrentIndex(0); models.set_source("drawing"); qa.processEvents()
+panel.tabs.setCurrentIndex(0); models.set_source("drawing"); settle()
 ok(names(models) == ["Cadira  ×1", "Taula  ×2"], f"the drawing's components ({names(models)})")
 models.list.setCurrentRow(1); entry = models.list.currentItem().data(Qt.UserRole)
 ok(models.save_btn.isEnabled() and models.export_btn.isEnabled() and not models.proxy_action.isEnabled(), "buttons for a drawing component")
@@ -130,7 +131,7 @@ ok(len(back.groups) == 1 and len(back.groups[0].mesh.faces) == 6 and "proxy_tool
 out = pathlib.Path(tempfile.mkdtemp())
 QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (str(out / "exportada"), ""))
 QFileDialog.getExistingDirectory = staticmethod(lambda *a, **k: str(out))
-models.export(); ok((out / "exportada.igz").is_file(), "Export a component as .igz")
+settle(); models.export(); ok((out / "exportada.igz").is_file(), "Export a component as .igz")
 models.set_source("cat:"); models.list.setCurrentRow(0)
 ok(not models.save_btn.isEnabled() and models.export_btn.isEnabled() and models.proxy_action.isEnabled(), "buttons for a catalog model")
 
@@ -139,7 +140,7 @@ panel.tabs.setCurrentIndex(1); mats.set_source("drawing"); qa.processEvents()
 ok(names(mats) == ["Vermell"], "the drawing's materials")
 mats.list.setCurrentRow(0); mats.export()
 ok(any(out.rglob("Vermell*")), f"Export a drawing material ({[p.name for p in out.rglob('Vermell*')]})")
-tags.update({"drawing:material:Vermell": ["Pintura"]}); mats.fill(); mats.list.setCurrentRow(0); mats.save(); qa.processEvents()
+tags.update({"drawing:material:Vermell": ["Pintura"]}); mats.fill(); mats.list.setCurrentRow(0); mats.save(); settle()
 mats.set_source("cat:")
 item = next((i for i in panel._cat_items if i.name == "Vermell"), None)
 ok(item is not None and tags.get(item.key) == ["Pintura"], "saved with its categories")
@@ -153,7 +154,7 @@ QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (str(out / "fons.hdr"
 hdris.export(); ok((out / "fons.hdr").read_bytes() == b"hdr", "Export a background")
 
 # online (a fake site)
-class Fake:
+class Fake(asset_sources.Source):
     key = "polyhaven"; label = "Poly Haven"
     def listing(self, kind, done, refresh=False):
         done([{"id": "a", "name": "Arbre", "categories": ["trees", "outdoor"], "tags": []},
@@ -182,7 +183,7 @@ ok(len(new) == 1 and {q.name for q in new[0].iterdir()} == {"arbre.gltf", "arbre
 # insert as proxy asks for the proxy; plain Insert does not
 seen = []
 panel._model_group = lambda path, interactive=True: (seen.append(panel._proxy_wanted), None)[1]
-models.set_source("cat:"); models.list.setCurrentRow(0)
+settle(); models.set_source("cat:"); models.list.setCurrentRow(0)
 models.insert(); models.proxy_action.trigger()
 ok(seen == [False, True] and panel._proxy_wanted is False, f"Insert / Insert as proxy ({seen})")
 models.fill_menu()

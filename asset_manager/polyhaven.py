@@ -9,7 +9,7 @@ import logging
 import time
 from pathlib import Path, PurePosixPath
 
-from . import catalog, online
+from . import catalog, online, sources
 from .online import safe_target  # noqa: F401 - part of this module's API
 
 _log = logging.getLogger(__name__)
@@ -21,7 +21,7 @@ THUMB = "https://cdn.polyhaven.com/asset_img/thumbs/{id}.png?width=128&height=12
 SITE = "https://polyhaven.com/a/{id}"
 CREDIT = 'Free CC0 assets from <a href="https://polyhaven.com">polyhaven.com</a>.'
 HOSTS = ("polyhaven.com", "polyhaven.org")
-KINDS = (("HDRIs (360° backgrounds)", "hdris"), ("Materials", "materials"), ("3-D models", "models"))
+KINDS = ("models", "materials", "hdris")
 TYPES = {"hdris": "hdris", "materials": "textures", "models": "models"}
 RESOLUTIONS = ("1k", "2k", "4k")
 LISTING_MAX_AGE = 24 * 3600
@@ -57,23 +57,7 @@ def entries(listing: dict) -> list[dict]:
     return sorted(out, key=lambda e: e["name"].lower())
 
 
-def categories(items: list[dict], top: int = 40) -> list[str]:
-    """The most used categories, most common first."""
-    count: dict[str, int] = {}
-    for e in items:
-        for c in e["categories"]:
-            count[c] = count.get(c, 0) + 1
-    return [c for c, _n in sorted(count.items(), key=lambda kv: (-kv[1], kv[0]))[:top]]
-
-
-def matches(e: dict, text: str = "", category: str = "") -> bool:
-    if category and category not in e["categories"]:
-        return False
-    text = text.strip().lower()
-    if not text:
-        return True
-    hay = " ".join([e["id"], e["name"], *e["categories"], *(e.get("tags") or [])]).lower()
-    return all(word in hay for word in text.split())
+categories, matches = sources.categories, sources.matches
 
 
 def tile_size_m(e: dict) -> tuple[float, float]:
@@ -167,10 +151,11 @@ def cached_main(kind: str, aid: str, res: str) -> Path | None:
 
 
 # --- the source ------------------------------------------------------------------
-class Source:
+class Source(sources.Source):
     key, label, credit, kinds, resolutions = KEY, LABEL, CREDIT, KINDS, RESOLUTIONS
 
     def __init__(self, parent=None):
+        super().__init__(parent)
         self.client = online.Client(HOSTS, parent)
 
     def site(self, e) -> str:

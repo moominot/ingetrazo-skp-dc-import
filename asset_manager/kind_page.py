@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""One of the Library's three tabs: models, materials or backgrounds.
+"""One of the Library's tabs: models, materials, backgrounds or lights.
 
-Each has the same layout: a source box (the drawing, the catalog and its
-folders, the free online sites), a small refresh button and a menu, a category
-filter, a search box, the list, and at the bottom Insert (with «Insert as
-proxy» under its arrow, for models), Save to catalog and Export.
+Each has the same layout: a card that says where to look (the drawing, the catalog and its folders, the online sources) and
+which category, a search box with a refresh button and a menu, the list, and at the foot «File…», Export, Save to the
+catalog and Insert (with «Insert as proxy» under its arrow, for models). What each place can do is in ``places``.
 
 Categories are tags: the user's own for what is in the catalog or the drawing
 (any number each, right-click ▸ Categories…), the site's for online assets.
@@ -16,29 +15,37 @@ import shutil
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QSize, Qt, QUrl
-from PySide6.QtGui import QDesktopServices, QFont, QIcon, QPixmap
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog,
-                               QDialogButtonBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
-                               QListWidget, QListWidgetItem, QMenu, QPushButton, QStyle,
-                               QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtGui import QAction, QDesktopServices, QFont, QIcon, QPixmap
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QGridLayout,
+                               QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QSizePolicy,
+                               QStyle, QToolButton, QVBoxLayout, QWidget)
 
-from . import (ambientcg, catalog, export, inventory, online, place, polyhaven, previews,
-               stand_in, tags, thumbs)
-from . import wheel_guard
+from . import catalog, export, icons_more, lights, online, places, previews, sources, tags, ui, wheel_guard  # noqa: F401
 from .i18n import tr
 from .icons import icon
 
 _log = logging.getLogger(__name__)
 
-SOURCES = (polyhaven, ambientcg)
-TABS = {"models": "Models", "materials": "Materials", "hdris": "Backgrounds"}
-#: the catalog's ``Item.type_key`` each tab shows
-TYPE_KEYS = {"models": "model", "materials": "material", "hdris": "background"}
+TABS = {"models": "Models", "materials": "Materials", "hdris": "Backgrounds", "lights": "Lights"}
+TAB_ICONS = {"models": "models", "materials": "materials", "hdris": "backgrounds", "lights": "lights"}
 NEW_MARK = "● "
-DYN_MARK = "⚙ "
-ICON = 80
-ORIGIN = None          # set by the panel (a QVector3D)
+ICON = places.ICON
+MAIN_BUTTON = 42                                 # the foot's main row, as Render Studio's
 _SETTINGS = "asset_manager/source_"
+_RES_SETTING = "asset_manager/resolution"
+#: a web page with light profiles of many makers, to download from by hand (its terms keep a program from doing it)
+PROFILES_SITE = ("IES Library", "https://ieslibrary.com")
+#: what «File…» opens in each tab
+FILES = {"models": ("Models", catalog.FILE_SUFFIXES + (".zip",)),
+         "materials": ("Materials", (catalog.IGMAT, catalog.SKM, catalog.RSMAT, ".json", ".zip", ".png", ".jpg", ".jpeg",
+                                     ".webp", ".tif", ".tiff", ".bmp", ".tga")),
+         "hdris": ("Backgrounds", catalog.HDRI_SUFFIXES),
+         "lights": ("Lights", lights.SUFFIXES + (".zip",))}
+INSERT_TIPS = {
+    "models": "The chosen model follows the cursor, a click places it. The arrow: insert as a proxy.",
+    "materials": "Loads the paint bucket with the chosen material",
+    "hdris": "Sets the chosen picture as Render Studio's 360° background",
+    "lights": "Puts the chosen light where you click in the view"}
 
 
 class TagsDialog(QDialog):
@@ -85,9 +92,27 @@ def _tool(key: str, tip: str) -> QToolButton:
     b = QToolButton()
     b.setIcon(icon(key))
     b.setIconSize(QSize(18, 18))
+    b.setFixedSize(28, 28)
     b.setToolTip(tip)
-    b.setAutoRaise(True)
     return b
+
+
+def _button(key: str, text: str, tip: str, slot, height: int = 28) -> QToolButton:
+    b = ui.CentredButton()
+    _dress(b, key, height)
+    b.setText(tr(text))
+    b.setToolTip(tr(tip))
+    b.clicked.connect(lambda _c=False: slot())
+    return b
+
+
+def _dress(b, key: str, height: int) -> None:
+    b.setIcon(icon(key))
+    b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+    side = 22 if height >= MAIN_BUTTON else 18
+    b.setIconSize(QSize(side, side))
+    b.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)      # half the row each, whatever their words
+    b.setMinimumHeight(height)
 
 
 class KindPage(QWidget):
@@ -95,43 +120,57 @@ class KindPage(QWidget):
         super().__init__()
         self.panel, self.kind = panel, kind
         self.online_items: list = []
-        self.loaded = None                 # (site, kind) the online list was asked for
+        self.loaded = None                 # the online source the list was asked for
         self._cats: list = []
+        self._place = None
         v = QVBoxLayout(self)
-        v.setContentsMargins(2, 4, 2, 2)
+        v.setContentsMargins(0, 8, 0, 0)
+        v.setSpacing(6)
 
-        # -- source, refresh, menu
-        top = QHBoxLayout()
+        # -- where to look
+        self.card = ui.Card(tr("Where to look"), "look_" + kind, icon="folder", kind="column")
+        self.card.body_layout.setSpacing(6)
         self.source = QComboBox()
         self.source.setToolTip("Where to look: the drawing, your catalog folders or a free online site")
         self.source.currentIndexChanged.connect(lambda _i: self._source_chosen())
+        self.category = QComboBox()
+        self.category.setToolTip("Show one category only. Right-click an item to give it categories.")
+        self.category.currentIndexChanged.connect(lambda _i: self.fill())
+        for combo in (self.source, self.category):
+            combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            combo.setMinimumContentsLength(6)
+            combo.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
         self.res = QComboBox()
-        for r in polyhaven.RESOLUTIONS:
-            self.res.addItem(r.upper(), r)
         self.res.setToolTip("Size of the images to download: 1K is light, 4K is sharp")
+        self.res.currentIndexChanged.connect(
+            lambda _i: self.res.currentData() and QSettings().setValue(_RES_SETTING, self.res.currentData()))
+        row = QHBoxLayout()
+        row.setSpacing(4)
+        row.addWidget(self.source, 1)
+        self.res.setFixedWidth(self.fontMetrics().horizontalAdvance("4K") + 40)     # (the rest is for the source's name)
+        row.addWidget(self.res)
+        self.card.body_layout.addLayout(row)
+        self.card.body_layout.addWidget(self.category)
+        v.addWidget(self.card)
+
+        # -- search, refresh, menu
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Search by name…")
+        self.search.setClearButtonEnabled(True)
+        self.search.setMinimumHeight(28)
+        self.search.textChanged.connect(lambda _t: self.fill())
         self.refresh_btn = _tool("refresh", "Update: read the folders, the drawing or the online list again")
         self.refresh_btn.clicked.connect(self.reload)
         self.menu_btn = _tool("comp_settings", "Catalog folders, model sites and settings")
         self.menu_btn.setPopupMode(QToolButton.InstantPopup)
         self.menu_btn.setMenu(QMenu(self.menu_btn))
         self.menu_btn.menu().aboutToShow.connect(self.fill_menu)
-        top.addWidget(self.source, 1)
-        for w in (self.res, self.refresh_btn, self.menu_btn):
-            top.addWidget(w)
-        v.addLayout(top)
-
-        # -- category and search
-        self.category = QComboBox()
-        self.category.setToolTip("Show one category only. Right-click an item to give it categories.")
-        self.category.setMinimumContentsLength(14)
-        self.category.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        self.category.currentIndexChanged.connect(lambda _i: self.fill())
-        v.addWidget(self.category)
-        self.search = QLineEdit()
-        self.search.setPlaceholderText("Search by name…")
-        self.search.setClearButtonEnabled(True)
-        self.search.textChanged.connect(lambda _t: self.fill())
-        v.addWidget(self.search)
+        row = QHBoxLayout()
+        row.setSpacing(4)
+        row.addWidget(self.search, 1)
+        row.addWidget(self.refresh_btn)
+        row.addWidget(self.menu_btn)
+        v.addLayout(row)
 
         # -- the list
         self.list = drag_list(panel.drop, icon=ICON, grid=True)
@@ -148,45 +187,54 @@ class KindPage(QWidget):
         self.info.setWordWrap(True)
         self.info.setStyleSheet("color: gray")
         self.info.setOpenExternalLinks(True)
+        self.info.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         v.addWidget(self.info)
 
-        # -- insert, save, export
-        row = QHBoxLayout()
-        self.insert_btn = QToolButton()
-        self.insert_btn.setText("Insert")
-        self.insert_btn.setToolButtonStyle(Qt.ToolButtonTextOnly)
-        self.insert_btn.setMinimumHeight(28)
-        self.insert_btn.setToolTip({
-            "models": "The chosen model follows the cursor, a click places it. The arrow: insert as a proxy.",
-            "materials": "Loads the paint bucket with the chosen material",
-            "hdris": "Sets the chosen picture as Render Studio's 360° background"}[kind])
-        self.insert_btn.clicked.connect(lambda: self.insert())
+        # -- the foot: file and export; save and insert
+        keep = QAction(tr("Keep a file in the catalog…"), self)
+        keep.setToolTip(tr("Copies it into your catalog, to have it in every drawing"))
+        keep.triggered.connect(lambda: self.open_file(keep=True))
+        self.file_btn = ui.split_button("File…", lambda: self.open_file(), "Insert a file of your computer, without "
+                                        "adding it to the catalog. The arrow: keep it in the catalog.", [keep])
+        self.file_btn.setText(tr("File…"))
+        self.file_btn.setToolTip(tr(self.file_btn.toolTip()))
+        _dress(self.file_btn, "folder", 28)
+        self.export_btn = _button("comp_export", "Export…", "Save the chosen item as files of its own, wherever you say",
+                                  self.export)
+        self.save_btn = _button("save", "Save", "Keep a copy in your catalog, with its categories, so it is there in "
+                                "every drawing and offline", self.save, MAIN_BUTTON)
         self.proxy_action = None
         if kind == "models":
             from .panel import PROXY_TIP
-            menu = QMenu(self.insert_btn)
-            menu.setToolTipsVisible(True)
-            self.proxy_action = menu.addAction(tr("Insert as proxy"))
-            self.proxy_action.setToolTip(tr(PROXY_TIP))
+            self.proxy_action = QAction("Insert as proxy", self)
+            self.proxy_action.setToolTip(PROXY_TIP)
             self.proxy_action.triggered.connect(lambda _c=False: self.insert(proxy=True))
-            self.insert_btn.setMenu(menu)
-            self.insert_btn.setPopupMode(QToolButton.MenuButtonPopup)
-        self.save_btn = QPushButton("Save to catalog")
-        self.save_btn.setToolTip("Keep a copy in your catalog, with its categories, so it is there in every drawing and offline")
-        self.save_btn.clicked.connect(lambda: self.save())
-        self.export_btn = QPushButton("Export…")
-        self.export_btn.setToolTip("Save the chosen item as files of its own, wherever you say")
-        self.export_btn.clicked.connect(lambda: self.export())
-        row.addWidget(self.insert_btn, 1)
-        row.addWidget(self.save_btn)
-        row.addWidget(self.export_btn)
-        v.addLayout(row)
+            self.insert_btn = ui.split_button("Insert", lambda: self.insert(), "", [self.proxy_action])
+            self.insert_btn.menu().setToolTipsVisible(True)
+            self.insert_btn.setText(tr("Insert"))
+            self.insert_btn.setToolTip(tr(INSERT_TIPS[kind]))
+            _dress(self.insert_btn, "insert", MAIN_BUTTON)
+        else:
+            self.insert_btn = _button("insert", "Insert", INSERT_TIPS[kind], self.insert, MAIN_BUTTON)
+        foot = QGridLayout()
+        foot.setContentsMargins(0, 0, 0, 0)
+        foot.setSpacing(4)
+        for i, b in enumerate((self.file_btn, self.export_btn, self.save_btn, self.insert_btn)):
+            foot.addWidget(b, i // 2, i % 2)
+        foot.setColumnStretch(0, 1)
+        foot.setColumnStretch(1, 1)
+        v.addLayout(foot)
+        flat = ui.flat_style()
+        for b in (self.export_btn, self.save_btn) + (() if kind == "models" else (self.insert_btn,)):
+            b.setStyleSheet(flat)
+        for b in (self.refresh_btn, self.menu_btn):
+            b.setStyleSheet(flat + "QToolButton { padding: 2px; }")
 
         self.fill_sources()
 
-    # --- sources --------------------------------------------------------------------
+    # --- where to look --------------------------------------------------------------
     def fill_sources(self):
-        """The source box: the drawing, the catalog (all, then each folder), the online sites."""
+        """The source box: the drawing, the catalog (all, then each folder), the online sources."""
         combo = self.source
         keep = combo.currentData()
         if keep is None:
@@ -195,6 +243,9 @@ class KindPage(QWidget):
         combo.clear()
         if self.kind != "hdris":
             combo.addItem(tr("In this drawing"), "drawing")
+        if self.kind == "lights":
+            combo.addItem(tr("Ready-made lights"), "ready")
+        if combo.count():
             combo.insertSeparator(combo.count())
         combo.addItem(tr("Catalog: all folders"), "cat:")
         watched = catalog.watched()
@@ -206,25 +257,28 @@ class KindPage(QWidget):
                               f"{f}\n" + (tr("Watched in real time") if live else tr("Read again with Update")),
                               Qt.ToolTipRole)
         combo.insertSeparator(combo.count())
-        for mod in SOURCES:
-            if any(k == self.kind for _l, k in mod.KINDS):
-                combo.addItem(tr("Online: {site}", site=mod.LABEL), "online:" + mod.KEY)
+        for cls in sources.classes(self.kind):
+            combo.addItem(tr("Online: {site}", site=tr(cls.label)), "online:" + cls.key)
         index = combo.findData(keep)
         combo.setCurrentIndex(index if index >= 0 else combo.findData("cat:"))
         combo.blockSignals(False)
-        self.res.setVisible(self.is_online)
+        self._set_place()
 
     @property
     def where(self) -> str:
         return self.source.currentData() or "cat:"
 
     @property
+    def place(self):
+        return self._place
+
+    @property
     def is_online(self) -> bool:
-        return self.where.startswith("online:")
+        return self._place.online
 
     @property
     def is_drawing(self) -> bool:
-        return self.where == "drawing"
+        return self._place.drawing
 
     @property
     def folder(self) -> str:
@@ -235,56 +289,71 @@ class KindPage(QWidget):
         if index >= 0:
             self.source.setCurrentIndex(index)
 
+    def _set_place(self):
+        self._place = places.place_for(self, self.where)
+        sizes = tuple(getattr(self._place.source, "resolutions", sources.Source.resolutions)) if self.is_online else ()
+        if sizes and [self.res.itemData(i) for i in range(self.res.count())] != list(sizes):
+            want = str(QSettings().value(_RES_SETTING, "") or "")
+            self.res.blockSignals(True)
+            self.res.clear()
+            for r in sizes:
+                self.res.addItem(r.upper(), r)
+            self.res.setCurrentIndex(max(0, self.res.findData(want)))
+            self.res.blockSignals(False)
+        self.res.setVisible(bool(sizes))
+
+    def resolution(self) -> str:
+        return self.res.currentData() or "1k"
+
     def _source_chosen(self):
         QSettings().setValue(_SETTINGS + self.kind, self.where)
-        self.res.setVisible(self.is_online)
+        self._set_place()
         self.category.blockSignals(True)
         self.category.clear()
         self.category.blockSignals(False)
+        self.panel._say("")
         self.shown()
 
     # --- the list --------------------------------------------------------------------
     def shown(self):
         """The tab (or another source) came into view."""
         if self.is_online:
-            if self.loaded != (self.where, self.kind):
+            if self.loaded != self.where:
                 self.load_online()
             else:
                 self.fill()
-        elif not self.is_drawing and self.panel._cat_items is None:
-            self.panel.refresh_catalog()
-        else:
-            self.fill()
+            return
+        if not self.is_drawing and self.where != "ready":
+            self.panel.need_catalog()
+        self.fill()
 
     def reload(self):
         if self.is_online:
             self.load_online(refresh=True)
-        elif self.is_drawing:
+        elif self.is_drawing or self.where == "ready":
             self.fill()
         else:
             self.panel.refresh_catalog()
 
     def current_source(self):
-        return self.panel.source_for(self.where.split(":", 1)[1])
-
-    def _module(self):
-        return next(m for m in SOURCES if m.KEY == self.where.split(":", 1)[1])
+        return self._place.source
 
     def load_online(self, refresh=False):
         src, where = self.current_source(), self.where
-        self.loaded = (where, self.kind)
+        self.loaded = where
         self.online_items = []
         self.list.clear()
+        self.info.setText("")
         for s in self.panel.all_sources():
             s.forget_thumbs()
-        self.panel._say(tr("Getting the list from {source}…", source=src.label))
+        self.panel._say(tr("Getting the list from {source}…", source=tr(src.label)))
 
         def got(items, err):
-            if self.loaded != (where, self.kind) or self.where != where:
+            if self.loaded != where or self.where != where:
                 return
             if err and not items:
                 self.loaded = None
-                self.panel._say(tr("Could not get the list from {source}: {error}", source=src.label, error=err))
+                self.panel._say(tr("Could not get the list from {source}: {error}", source=tr(src.label), error=err))
                 return
             self.online_items = items
             self.panel._say("")
@@ -293,36 +362,13 @@ class KindPage(QWidget):
         src.listing(self.kind, got, refresh=refresh)
 
     def rows(self) -> list:
-        """What the source holds for this tab: ``(name, payload, tags, key)``."""
-        if self.is_online:
-            return [(e["name"], e, list(e.get("categories") or []), None) for e in self.online_items]
-        mine = tags.load()
-        if self.is_drawing:
-            if self.kind == "models":
-                try:
-                    entries = inventory.components_in(self.panel._app.scene)
-                except Exception:  # noqa: BLE001 - never break the window for a list
-                    _log.exception("could not list the components")
-                    entries = []
-                return [(e.name, e, mine.get(f"drawing:model:{e.name}", []), f"drawing:model:{e.name}")
-                        for e in entries]
-            return [(i.name, i, mine.get(f"drawing:material:{i.name}", []), f"drawing:material:{i.name}")
-                    for i in sorted(self.panel._drawing_items(), key=lambda i: i.name.lower())]
-        out = []
-        for item in self.panel._cat_items or []:
-            if item.type_key != TYPE_KEYS[self.kind]:
-                continue
-            if self.folder and str(item.folder) != self.folder:
-                continue
-            out.append((item.name, item, mine.get(item.key, []), item.key))
-        return out
+        """What the place holds for this tab: ``(name, payload, tags, key)``."""
+        return self._place.rows()
 
     def _fill_categories(self, rows):
-        if self.is_online:
-            cats = polyhaven.categories([p for _n, p, _t, _k in rows])
-        else:
-            cats = tags.clean([t for _n, _p, ts, _k in rows for t in ts])
+        cats = self._place.categories(rows)
         keep = self.category.currentData() or ""
+        self.category.setVisible(bool(cats))     # nothing to choose: nothing shown
         if cats == self._cats and self.category.count():
             return
         self._cats = cats
@@ -335,98 +381,56 @@ class KindPage(QWidget):
         self.category.blockSignals(False)
 
     def fill(self):
+        here = self._place
         rows = self.rows()
         self._fill_categories(rows)
         cat = (self.category.currentData() or "").lower()
         text = self.search.text().strip().lower()
         keep = self.list.currentItem()
-        keep = self._identity(keep.data(Qt.UserRole)) if keep is not None else None
+        keep = here.identity(keep.data(Qt.UserRole)) if keep is not None else None
         if self.is_online:
             self.current_source().forget_thumbs()
         self.list.clear()
         blank = QPixmap(ICON, ICON)
         blank.fill(Qt.transparent)
         blank_icon = QIcon(blank)
-        generic = self.style().standardIcon(QStyle.SP_FileIcon)
+        generic = self.style().standardIcon(QStyle.SP_FileIcon) if self.where.startswith("cat:") else blank_icon
         bold = QFont(self.list.font())
         bold.setBold(True)
         shown = 0
         for name, payload, item_tags, key in rows:
             if cat and cat not in (t.lower() for t in item_tags):
                 continue
-            if self.is_online:
-                if not polyhaven.matches(payload, text):
-                    continue
-            elif text and not all(w in name.lower() for w in text.split()):
+            if text and not here.matches(name, payload, text):
                 continue
-            label, tip, new = self._describe(name, payload)
+            label, tip, new = here.describe(name, payload)
             if item_tags:
                 tip += "\n" + tr("Categories: {names}", names=", ".join(item_tags[:8]))
-            it = QListWidgetItem(blank_icon if self.is_online or self.is_drawing else generic,
-                                 (NEW_MARK if new else "") + label)
+            it = QListWidgetItem(generic, (NEW_MARK if new else "") + label)
             it.setData(Qt.UserRole, payload)
             it.setData(Qt.UserRole + 2, key)
             it.setToolTip(tip + ("\n" + tr("New") if new else ""))
             if new:
                 it.setFont(bold)
             self.list.addItem(it)
-            if keep is not None and self._identity(payload) == keep:
+            if keep is not None and here.identity(payload) == keep:
                 self.list.setCurrentItem(it)
             shown += 1
         self.list.schedule_icons()
-        self._tell(shown, len(rows))
+        self.info.setText(here.told(shown, len(rows)))
         self._sync_buttons()
 
-    @staticmethod
-    def _identity(payload):
-        if isinstance(payload, dict):
-            return payload.get("id")
-        return getattr(payload, "key", None)
-
-    def _describe(self, name, payload):
-        """(label, tooltip, new in a watched folder) of a row."""
-        if self.is_online:
-            return name, name, False
-        if self.is_drawing and self.kind == "models":
-            tip = tr("Dynamic component") if payload.dynamic else tr("Component")
-            return f"{DYN_MARK if payload.dynamic else ''}{name}  ×{payload.count}", tip, False
-        mark = catalog.HEAVY_MARK if payload.heavy else ""
-        return mark + name, self.panel._item_tip(payload), payload.key in self.panel._new_paths
-
-    def _tell(self, shown, total):
-        if self.is_online:
-            self.info.setText(f"{tr('{shown} of {total}', shown=shown, total=total)} · "
-                              f"{tr(self._module().CREDIT)}")
-        elif not total and not self.is_drawing:
-            self.info.setText(tr("Nothing here yet. Add a folder with the menu button, or save things "
-                                 "to the catalog ({folder}).", folder=catalog.default_folder()))
-        else:
-            self.info.setText(tr("{shown} of {total}", shown=shown, total=total))
-
     def _icon(self, it):
-        payload = it.data(Qt.UserRole)
-        if isinstance(payload, dict):
-            def done(path, it=it):
-                try:
-                    pm = QPixmap(str(path))
-                    if not pm.isNull():
-                        it.setIcon(QIcon(pm.scaled(ICON, ICON, Qt.KeepAspectRatio, Qt.SmoothTransformation)))
-                except RuntimeError:            # the item was cleared meanwhile
-                    pass
-            self.current_source().thumbnail(payload, done)
-        elif self.is_drawing and self.kind == "models":
-            it.setIcon(self.panel._icon_for(payload))
-        else:
-            self.panel._catalog_icon(it)
+        self._place.icon(it)
 
     def _sync_buttons(self):
         it = self.list.currentItem()
-        self.insert_btn.setEnabled(it is not None)
-        self.export_btn.setEnabled(it is not None)
-        # what is in the catalog already has nothing to save
-        self.save_btn.setEnabled(it is not None and (self.is_online or self.is_drawing))
+        here, payload = self._place, it.data(Qt.UserRole) if it is not None else None
+        self.insert_btn.setEnabled(it is not None and here.can("insert", payload))
+        self.export_btn.setEnabled(it is not None and here.can("export", payload))
+        self.save_btn.setEnabled(it is not None and here.can("save", payload))
         if self.proxy_action is not None:
-            self.proxy_action.setEnabled(not self.is_drawing)
+            self.proxy_action.setEnabled(here.can("proxy", payload))
 
     def current(self, it=None):
         it = it if it is not None else self.list.currentItem()
@@ -437,27 +441,13 @@ class KindPage(QWidget):
 
     def _provider(self, it):
         """What a drag onto the view places (models only; online ones once downloaded)."""
-        if self.kind != "models":
-            return None
-        payload = it.data(Qt.UserRole)
-        if self.is_drawing:
-            def build():
-                g = place.copy_of(payload.sample)
-                return g, place.origin_of(g)
-            return build
-        if self.is_online:
-            main = self.current_source().cached("models", payload, self.res.currentData())
-            if main is None:
-                return None
-            return place.from_file(lambda: (self.panel._model_group(main, interactive=False), ORIGIN))
-        return place.from_file(
-            lambda: (self.panel._model_group(export.model_files(payload), interactive=False), ORIGIN))
+        return self._place.drag(it.data(Qt.UserRole))
 
     # --- online downloads ------------------------------------------------------------
     def download(self, e, then):
         """Download the online asset ``e``, then ``then(path, source)``."""
         panel = self.panel
-        src, kind, res = self.current_source(), self.kind, self.res.currentData()
+        src, kind, res = self.current_source(), self.kind, self.resolution()
         panel._say(tr("Downloading «{name}» ({res})…", name=e["name"], res=res.upper()))
 
         def progress(i, n):
@@ -486,76 +476,71 @@ class KindPage(QWidget):
 
         src.download(kind, e, res, done, progress, confirm=heavy)
 
-    # --- insert ------------------------------------------------------------------------
+    # --- insert, save, export ------------------------------------------------------------
     def insert(self, it=None, proxy=False):
-        it = self.current(it)
-        if it is None:
-            return
-        panel, payload = self.panel, it.data(Qt.UserRole)
-        if self.is_online:
-            kind = self.kind
-
-            def use(path, src):
-                if kind == "hdris":
-                    panel._use_hdri(path, payload, src)
-                elif kind == "materials":
-                    panel._paint_with(path, payload, src)
-                else:
-                    panel._place_model(path, payload, src, proxy=proxy)
-            self.download(payload, use)
-        elif self.is_drawing and self.kind == "models":
-            g = place.copy_of(payload.sample)
-            panel._place(g, place.origin_of(g))
-        elif payload.scene_mat is not None:
-            panel.paint_scene_material(payload.scene_mat)
-        elif self.kind == "materials":
-            panel.paint_with_item(payload)
-        elif self.kind == "hdris":
-            panel._use_hdri(payload.path, {"name": payload.name})
-        else:
-            try:
-                g = panel._build_from(export.model_files(payload), proxy=proxy)
-            except Exception as exc:  # noqa: BLE001 - say it, never crash the app
-                _log.exception("could not insert %s", payload.key)
-                panel._say(tr("Could not insert {name}: {error}", name=payload.name, error=exc))
-                return
-            panel._place(g, ORIGIN)
-
-    # --- save to catalog ----------------------------------------------------------------
-    def save(self, it=None):
-        it = self.current(it)
-        if it is None:
-            return
-        panel, payload = self.panel, it.data(Qt.UserRole)
-        own = list(tags.get(it.data(Qt.UserRole + 2))) if it.data(Qt.UserRole + 2) else []
-        if self.is_online:
-            self.download(payload, lambda path, src: panel.save_online(self.kind, payload, path, src))
-        elif self.is_drawing and self.kind == "models":
-            panel.save_component(payload, own)
-        elif self.is_drawing:
-            panel._save_scene_materials([payload.scene_mat])
-        else:
-            panel._say(tr("It is in the catalog already."))
-
-    # --- export -------------------------------------------------------------------------
-    def export(self, it=None):
         it = self.current(it)
         if it is None:
             return
         payload = it.data(Qt.UserRole)
         try:
-            if self.is_online:
-                self.download(payload, lambda path, _src: self._export_download(payload, Path(path)))
-            elif self.is_drawing and self.kind == "models":
-                self._export_component(payload)
-            elif self.kind == "materials":
-                self._export_material(payload)
-            else:
-                self._export_file(export.model_files(payload), payload.name)
+            self._place.insert(payload, proxy=proxy)
+        except Exception as exc:  # noqa: BLE001 - say it, never crash the app
+            _log.exception("could not insert")
+            self.panel._say(tr("Could not insert {name}: {error}", name=it.text(), error=exc))
+
+    def save(self, it=None):
+        it = self.current(it)
+        if it is None:
+            return
+        key = it.data(Qt.UserRole + 2)
+        self._place.save(it.data(Qt.UserRole), list(tags.get(key)) if key else [])
+
+    def export(self, it=None):
+        it = self.current(it)
+        if it is None:
+            return
+        try:
+            self._place.export(it.data(Qt.UserRole))
         except Exception as exc:  # noqa: BLE001 - say it, never crash the app
             _log.exception("could not export")
             self.panel._say(tr("Could not export: {error}", error=exc))
 
+    # --- a file of the computer ------------------------------------------------------------
+    def open_file(self, path=None, keep=False):
+        """«File…»: a file used at once, or (``keep``) copied into the catalog."""
+        if path is None:
+            title, suffixes = FILES[self.kind]
+            setting = "asset_manager/file_dir_" + self.kind
+            start = str(QSettings().value(setting, "") or "")
+            path, _f = QFileDialog.getOpenFileName(
+                self, tr("Keep a file in the catalog") if keep else tr("Insert a file"), start,
+                f"{tr(title)} ({' '.join('*' + s for s in suffixes)})")
+            if not path:
+                return
+            QSettings().setValue(setting, str(Path(path).parent))
+        found = [i for i in catalog.items_of(path) if i.type_key == places.TYPE_KEYS[self.kind]]
+        if not found:
+            self.panel._say(tr("{name}: there is nothing in it for this tab.", name=Path(path).name))
+            return
+        item = found[0]
+        if len(found) > 1:
+            from PySide6.QtWidgets import QInputDialog
+            names = [i.member or i.name for i in found]
+            name, ok = QInputDialog.getItem(self, tr("Insert a file"), tr("{name} holds several. Which one?",
+                                                                          name=Path(path).name), names, 0, False)
+            if not ok:
+                return
+            item = found[names.index(name)]
+        try:
+            if keep:
+                self.panel.keep_item(self.kind, item)
+            else:
+                self.panel.use_item(self.kind, item)
+        except Exception as exc:  # noqa: BLE001 - say it, never crash the app
+            _log.exception("could not use %s", path)
+            self.panel._say(tr("Could not use «{name}»: {error}", name=item.name, error=exc))
+
+    # --- exporting -------------------------------------------------------------------------
     def _ask_folder(self):
         path = QFileDialog.getExistingDirectory(self, tr("Export into which folder?"))
         return Path(path) if path else None
@@ -570,12 +555,6 @@ class KindPage(QWidget):
 
     def _exported(self, where):
         self.panel._say(tr("Exported to {path}.", path=where))
-
-    def _export_component(self, entry):
-        path = self._ask_file(entry.name, ".igz")
-        if path is not None:
-            export.write_component(path, entry.sample, self.panel._app.scene.materials)
-            self._exported(path)
 
     def _export_file(self, source: Path, name: str):
         """A model or a background that is one file; a .gltf goes with the files it refers to."""
@@ -604,13 +583,14 @@ class KindPage(QWidget):
         else:
             self._exported(export.material_folder(item, dest))
 
-    def _export_download(self, e, main: Path):
-        if self.kind == "hdris":
-            self._export_file(main, e["name"])
+    def _export_light(self, item):
+        if not item.uid and item.light is None:              # a profile on its own
+            self._export_file(export.model_files(item), item.name)
             return
-        dest = self._ask_folder()
-        if dest is not None:
-            self._exported(export.copy_tree(main, dest, e["name"]))
+        path = self._ask_file(item.name, lights.SUFFIX)
+        if path is not None:
+            light = catalog.light_of(item) or item.light
+            self._exported(lights.write(path.parent, item.name, light, stem=path.stem))
 
     # --- categories and the right-click menu -----------------------------------------------
     def edit_tags(self, items=None):
@@ -635,23 +615,11 @@ class KindPage(QWidget):
         self.context_menu_for(it).exec(self.list.viewport().mapToGlobal(pos))
 
     def context_menu_for(self, it) -> QMenu:
-        panel, payload = self.panel, it.data(Qt.UserRole)
         menu = QMenu(self)
         menu.addAction(tr("Insert"), lambda: self.insert(it))
-        if self.is_online:
-            menu.addAction(tr("Web page"),
-                           lambda: QDesktopServices.openUrl(QUrl(self.current_source().site(payload))))
-            return menu
-        menu.addAction(tr("Categories…"), lambda: self.edit_tags())
-        if self.is_drawing and self.kind == "models":
-            menu.addSeparator()
-            menu.addAction(tr("Select all"), lambda: panel.select_like(payload.sample))
-            menu.addAction(tr("Replace all…"), lambda: panel.replace_all(payload))
-            menu.addAction(tr("Edit"), lambda: panel.edit_component(payload))
-            act = menu.addAction(tr("Stand-in: not rendered, shown translucent"))
-            act.setCheckable(True)
-            act.setChecked(bool(stand_in.state_of(payload.instances)))
-            act.triggered.connect(lambda on: panel.set_stand_in(list(payload.instances), bool(on)))
+        if it.data(Qt.UserRole + 2):
+            menu.addAction(tr("Categories…"), lambda: self.edit_tags())
+        self._place.menu(menu, it)
         return menu
 
     def fill_menu(self):
@@ -673,5 +641,12 @@ class KindPage(QWidget):
             if sites.actions():
                 sites.addSeparator()
             sites.addAction(tr("Add or edit sites…"), panel.open_settings)
+        if self.kind == "lights":
+            name, url = PROFILES_SITE
+            menu.addAction(tr("Light profiles of manufacturers: {site}", site=name), lambda: self._open_profiles(url))
         menu.addSeparator()
         menu.addAction(tr("Settings…"), panel.open_settings)
+
+    def _open_profiles(self, url):
+        QDesktopServices.openUrl(QUrl(url))
+        self.panel._say(tr("Opened in your browser. Download the .ies file there and bring it in with «File…»."))
