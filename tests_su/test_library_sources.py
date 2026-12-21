@@ -159,6 +159,50 @@ img = QImage(16, 16, QImage.Format_RGB32); img.fill(QColor(90, 60, 30)); img.sav
 mats = panel.pages["materials"]; mats.open_file(str(tmp / "fusta.png"), keep=True); settle()
 ok(any(i.name == "fusta" and i.is_material for i in panel._cat_items), "a picture is kept as a material")
 
+# --- the people
+from asset_manager import people, i18n
+import hashlib
+glb = b"glTF" + bytes(60); md5 = hashlib.md5(glb).hexdigest()
+def person(i, **k): return {"id": i, "name": "Man " + i, "names": {"ca": "Home " + i}, "categories": ["Men", "Walking"], "size": len(glb), "md5": md5, **k}
+index = {"people": [person("b-two"), person("a-one"), person("../evil"), person("no-sum", md5=""), person("huge", size=1 << 30), "x"]}
+es = people.entries(index)
+ok([e["id"] for e in es] == ["a-one", "b-two"], "people: only those with a plain id, a size and a checksum, by name")
+ok(people.entries(index, "ca")[0]["name"] == "Home a-one" and sources.matches(people.entries(index, "ca")[0], "man a-one"), "…named in the language of the program, found in English too")
+class Net:
+    online = True; body = glb; asked = []
+    def get(self, url, done, _hops=0):
+        self.asked.append(url)
+        if not self.online: done(None, "offline")
+        elif url.endswith("index.json"): done(json.dumps(index).encode(), "")
+        else: done(self.body, "")
+src = people.Source(); net = Net(); src.client.get = net.get; got = []
+src.listing("models", lambda e, err: got.append((len(e), err))); src.listing("models", lambda e, err: got.append((len(e), err)))
+ok(got == [(2, ""), (2, "")] and len(net.asked) == 1, f"the list is asked for once a day ({got})")
+net.online = False; got.clear(); src.listing("models", lambda e, err: got.append((len(e), err)), refresh=True)
+ok(got == [(2, "")], "offline, the list there was"); net.online = True
+ok(src.cached("models", es[0]) is None, "nothing on the disk yet")
+net.body = b"half"; got.clear(); src.download("models", es[0], "1k", lambda p, err: got.append((p, err)))
+ok(got[0][0] is None and "checksum" in got[0][1] and src.cached("models", es[0]) is None, "a file that is not the one expected is refused")
+net.body = glb; got.clear(); src.download("models", es[0], "1k", lambda p, err: got.append((p, err)))
+ok(got[0][0] == src.cached("models", es[0]) and got[0][1] == "", "a person is fetched and kept")
+n = len(net.asked); src.download("models", es[0], "1k", lambda p, err: None); ok(len(net.asked) == n, "…and not fetched again")
+src.download("models", es[1], "1k", lambda p, err: None); saved, _new = catalog.save_online("models", es[0]["name"], src.cached("models", es[0]), source="people")
+ok(saved.name == "Man a-one.glb" and [f.name for f in saved.parent.glob("*.glb")] == ["Man a-one.glb"], f"kept in the catalog alone and with its name ({saved})")
+ok("people" in [c.key for c in sources.classes("models")] and "people" not in [c.key for c in sources.classes("materials")], "a source of the Models page only")
+cyc = {"frames": 36, "fps": 30, "speed": 1.0, "stride": 1.2}
+walker = dict(person("c-walks"), walk={"size": len(glb), "md5": md5, "cycle": cyc})
+odd = dict(person("d-odd"), walk={"size": len(glb), "md5": md5, "cycle": {"frames": "x"}})
+ws = {e["id"]: e for e in people.entries({"people": [walker, odd]})}
+ok(ws["c-walks"].get("walk", {}).get("cycle", {}).get("frames") == 36 and "walk" not in ws["d-odd"], "a walking version is kept only when plain")
+asked = len(net.asked); got.clear(); src.download("models", ws["c-walks"], "1k", lambda p, err: got.append((p, err)))
+ok(got[0][1] == "" and len(net.asked) == asked + 2 and any(u.endswith("walk/c-walks.glb") for u in net.asked), "a walking person comes with its walking version")
+info = people.walk_info(ws["c-walks"])
+ok(info and info["glb"].endswith("c-walks.glb") and info["cycle"]["speed"] == 1.0, f"…which Render Studio is told of ({info})")
+ok(people.walk_info(es[0]) is None, "…and a standing one has none")
+words = [people.Source.label, people.Source.credit, "Walks in a video (Render Studio).", "Women", "Men", "Children", "Standing", "Sitting", "Walking", "Crouching", "Lying"]
+missing = [(f.stem, w) for f in (pathlib.Path(EXT) / "asset_manager" / "locales").glob("*.json") for w in words if w not in json.loads(f.read_text(encoding="utf-8"))]
+ok(not missing, f"its texts are in every language ({missing[:3]})")
+
 # --- the index
 import time
 for _ in range(100):

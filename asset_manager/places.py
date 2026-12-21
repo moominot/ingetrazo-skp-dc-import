@@ -299,7 +299,10 @@ class Online(Place):
 
     def describe(self, name, payload):
         lumens = payload.get("lumens")
-        return name, name + (f"\n{lumens:,} lm".replace(",", " ") if lumens else ""), False
+        tip = name + (f"\n{lumens:,} lm".replace(",", " ") if lumens else "")
+        if payload.get("walk"):
+            tip += "\n" + tr("Walks in a video (Render Studio).")
+        return name, tip, False
 
     def told(self, shown, total):
         src = self.source
@@ -313,7 +316,11 @@ class Online(Place):
             try:
                 pm = QPixmap(str(path))
                 if not pm.isNull():
-                    it.setIcon(QIcon(pm.scaled(ICON, ICON, Qt.KeepAspectRatio, Qt.SmoothTransformation)))
+                    pm = pm.scaled(ICON, ICON, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                    if isinstance(payload, dict) and payload.get("walk"):     # a person who walks in a video
+                        from .icons import badge
+                        pm = badge(pm, "walking")
+                    it.setIcon(QIcon(pm))
             except RuntimeError:                 # the item was cleared meanwhile
                 pass
         self.source.thumbnail(payload, done)

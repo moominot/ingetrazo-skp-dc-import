@@ -936,4 +936,21 @@ class AssetPanel(QWidget):
 
     def _place_model(self, path, e, src=None, proxy=False):
         g = self._build_from(path, proxy=proxy)
+        if g is not None and isinstance(e, dict) and e.get("walk"):
+            self._mark_walking(g, e)
         self._place(g, ORIGIN)
+
+    @staticmethod
+    def _mark_walking(g, e):
+        """A walking person: Render Studio makes it walk in a video (``ext["rs_walk"]``: its walking version and cycle)."""
+        from . import people
+        info = people.walk_info(e)
+        if info is None or getattr(g, "xform", None) is None:
+            return
+        try:
+            ext = g.ext if isinstance(getattr(g, "ext", None), dict) else None
+            if ext is None:
+                g.ext = ext = {}
+            ext["rs_walk"] = info
+        except Exception:  # noqa: BLE001 - it stays a standing person
+            _log.exception("walking person not marked")

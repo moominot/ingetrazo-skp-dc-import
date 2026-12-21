@@ -256,5 +256,16 @@
 "Suns": "ดวงอาทิตย์",
 "Click the title to fold or unfold this group": "คลิกที่ชื่อเพื่อพับหรือกางกลุ่มนี้",
 "the profile cannot be read": "อ่านโปรไฟล์ไม่ได้",
-"Keep a file in the catalog…": "เก็บไฟล์ไว้ในแค็ตตาล็อก…"
+"Keep a file in the catalog…": "เก็บไฟล์ไว้ในแค็ตตาล็อก…",
+"People": "ผู้คน",
+"Women": "ผู้หญิง",
+"Men": "ผู้ชาย",
+"Children": "เด็ก",
+"Standing": "ยืน",
+"Sitting": "นั่ง",
+"Walking": "เดิน",
+"People from <a href=\"https://github.com/moominot/ingetrazo-persones\">ingetrazo-persones</a>, made from the Microsoft Rocketbox avatars (© 2020 Microsoft, MIT licence).": "ผู้คนจาก <a href=\"https://github.com/moominot/ingetrazo-persones\">ingetrazo-persones</a> สร้างจากอวตาร Microsoft Rocketbox (© 2020 Microsoft, สัญญาอนุญาต MIT)",
+"Crouching": "นั่งยอง",
+"Lying": "นอน",
+"Walks in a video (Render Studio).": "เดินในวิดีโอ (Render Studio)"
 }

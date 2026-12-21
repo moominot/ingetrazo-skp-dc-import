@@ -256,5 +256,16 @@
 "Suns": "Słońca",
 "Click the title to fold or unfold this group": "Kliknij tytuł, aby zwinąć lub rozwinąć tę grupę",
 "the profile cannot be read": "nie można odczytać profilu",
-"Keep a file in the catalog…": "Zachowaj plik w katalogu…"
+"Keep a file in the catalog…": "Zachowaj plik w katalogu…",
+"People": "Ludzie",
+"Women": "Kobiety",
+"Men": "Mężczyźni",
+"Children": "Dzieci",
+"Standing": "Stojące",
+"Sitting": "Siedzące",
+"Walking": "Idące",
+"People from <a href=\"https://github.com/moominot/ingetrazo-persones\">ingetrazo-persones</a>, made from the Microsoft Rocketbox avatars (© 2020 Microsoft, MIT licence).": "Ludzie z <a href=\"https://github.com/moominot/ingetrazo-persones\">ingetrazo-persones</a>, na podstawie awatarów Microsoft Rocketbox (© 2020 Microsoft, licencja MIT).",
+"Crouching": "Kucające",
+"Lying": "Leżące",
+"Walks in a video (Render Studio).": "Chodzi w filmie (Render Studio)."
 }

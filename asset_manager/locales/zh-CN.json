@@ -256,5 +256,16 @@
 "Suns": "太阳",
 "Click the title to fold or unfold this group": "单击标题可折叠或展开此组",
 "the profile cannot be read": "无法读取该光域网文件",
-"Keep a file in the catalog…": "将文件保留在目录中…"
+"Keep a file in the catalog…": "将文件保留在目录中…",
+"People": "人物",
+"Women": "女性",
+"Men": "男性",
+"Children": "儿童",
+"Standing": "站立",
+"Sitting": "坐姿",
+"Walking": "行走",
+"People from <a href=\"https://github.com/moominot/ingetrazo-persones\">ingetrazo-persones</a>, made from the Microsoft Rocketbox avatars (© 2020 Microsoft, MIT licence).": "人物来自 <a href=\"https://github.com/moominot/ingetrazo-persones\">ingetrazo-persones</a>，由 Microsoft Rocketbox 角色制作（© 2020 Microsoft，MIT 许可证）。",
+"Crouching": "蹲姿",
+"Lying": "躺姿",
+"Walks in a video (Render Studio).": "在视频中行走（Render Studio）。"
 }

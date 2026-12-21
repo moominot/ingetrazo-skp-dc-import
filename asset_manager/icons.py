@@ -214,8 +214,22 @@ def _refresh(p, ink):
     _arrow_head(p, QPointF(24 + 15 * math.cos(a), 24 - 15 * math.sin(a)), -math.sin(a), -math.cos(a), 8.0)
 
 
+def _walking(p, ink):
+    # A person walking: the leg in front in the accent.
+    p.setBrush(Qt.NoBrush)
+    pen = p.pen()
+    pen.setWidthF(4.2)                     # shown small, over a picture
+    p.setPen(pen)
+    p.drawEllipse(QPointF(27, 9), 4, 4)
+    p.drawPolyline(QPolygonF([QPointF(26, 16), QPointF(23, 29), QPointF(16, 41)]))
+    p.drawPolyline(QPolygonF([QPointF(18, 25), QPointF(25, 18), QPointF(32, 24)]))
+    pen.setColor(_accent())
+    p.setPen(pen)
+    p.drawPolyline(QPolygonF([QPointF(23, 29), QPointF(28, 35), QPointF(31, 42)]))
+
+
 _DRAW = {
-    "refresh": _refresh,
+    "refresh": _refresh, "walking": _walking,
     "comp_import": _comp_import, "comp_export": _comp_export,
     "comp_settings": _comp_settings, "comp_help": _comp_help,
     "comp_options": _comp_options, "comp_attributes": _comp_attributes,
@@ -268,6 +282,25 @@ def icon(key: str) -> QIcon:
     if key not in _DRAW:
         return QIcon()
     return QIcon(_Engine(key))
+
+
+def badge(pm: QPixmap, key: str) -> QPixmap:
+    """``pm`` with the icon ``key`` on a round plate in its lower right corner (a thumbnail that says something more)."""
+    out = QPixmap(pm)
+    side = max(14, round(min(out.width(), out.height()) * 0.30))
+    m = max(2, side // 8)
+    r = QRectF(out.width() - side - m, out.height() - side - m, side, side)
+    p = QPainter(out)
+    p.setRenderHint(QPainter.Antialiasing, True)
+    plate = QApplication.instance().palette().base().color() if QApplication.instance() else QColor(255, 255, 255)
+    plate.setAlpha(230)
+    p.setPen(Qt.NoPen)
+    p.setBrush(plate)
+    p.drawEllipse(r)
+    inner = r.adjusted(side * .12, side * .12, -side * .12, -side * .12).toRect()
+    icon(key).paint(p, inner)
+    p.end()
+    return out
 
 
 def panel_icon(app, key: str) -> dict:

@@ -256,5 +256,16 @@
 "Suns": "ດວງອາທິດ",
 "Click the title to fold or unfold this group": "ຄລິກທີ່ຊື່ເພື່ອພັບ ຫຼື ກາງກຸ່ມນີ້",
 "the profile cannot be read": "ອ່ານໂປຣໄຟລ໌ບໍ່ໄດ້",
-"Keep a file in the catalog…": "ເກັບໄຟລ໌ໄວ້ໃນແຄັດຕາລັອກ…"
+"Keep a file in the catalog…": "ເກັບໄຟລ໌ໄວ້ໃນແຄັດຕາລັອກ…",
+"People": "ຄົນ",
+"Women": "ຜູ້ຍິງ",
+"Men": "ຜູ້ຊາຍ",
+"Children": "ເດັກ",
+"Standing": "ຢືນ",
+"Sitting": "ນັ່ງ",
+"Walking": "ຍ່າງ",
+"People from <a href=\"https://github.com/moominot/ingetrazo-persones\">ingetrazo-persones</a>, made from the Microsoft Rocketbox avatars (© 2020 Microsoft, MIT licence).": "ຄົນຈາກ <a href=\"https://github.com/moominot/ingetrazo-persones\">ingetrazo-persones</a> ສ້າງຈາກ avatar Microsoft Rocketbox (© 2020 Microsoft, ໃບອະນຸຍາດ MIT)",
+"Crouching": "ນັ່ງຢ່ອງ",
+"Lying": "ນອນ",
+"Walks in a video (Render Studio).": "ຍ່າງໃນວິດີໂອ (Render Studio)"
 }

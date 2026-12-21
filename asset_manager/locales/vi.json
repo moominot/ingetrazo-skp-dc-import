@@ -256,5 +256,16 @@
 "Suns": "Mặt trời",
 "Click the title to fold or unfold this group": "Nhấp vào tiêu đề để thu gọn hoặc mở rộng nhóm này",
 "the profile cannot be read": "không đọc được biên dạng",
-"Keep a file in the catalog…": "Giữ một tệp trong danh mục…"
+"Keep a file in the catalog…": "Giữ một tệp trong danh mục…",
+"People": "Người",
+"Women": "Phụ nữ",
+"Men": "Nam giới",
+"Children": "Trẻ em",
+"Standing": "Đứng",
+"Sitting": "Ngồi",
+"Walking": "Đi bộ",
+"People from <a href=\"https://github.com/moominot/ingetrazo-persones\">ingetrazo-persones</a>, made from the Microsoft Rocketbox avatars (© 2020 Microsoft, MIT licence).": "Người từ <a href=\"https://github.com/moominot/ingetrazo-persones\">ingetrazo-persones</a>, tạo từ các nhân vật Microsoft Rocketbox (© 2020 Microsoft, giấy phép MIT).",
+"Crouching": "Ngồi xổm",
+"Lying": "Nằm",
+"Walks in a video (Render Studio).": "Đi bộ trong video (Render Studio)."
 }

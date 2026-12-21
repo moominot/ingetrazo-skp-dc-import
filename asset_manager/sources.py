@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """What an online library must offer to be one of the Library's sources, and the list of those there are.
 
-A source is a class made from :class:`Source`. The Library's own (Poly Haven, ambientCG, the public-domain light profiles)
+A source is a class made from :class:`Source`. The Library's own (Poly Haven, ambientCG, the people, the public-domain light profiles)
 are always there; another extension adds its own with ``register(cls)`` from its ``setup`` and takes it away with
 ``unregister(key)``. A source says what may be done with what it gives (``can_save``, ``can_export``, ``can_proxy``): the
 window greys the rest. ``notice`` is said under its list, for a library with terms of its own.
@@ -94,8 +94,8 @@ _listeners: list = []
 
 
 def builtin() -> list:
-    from . import ambientcg, light_profiles, polyhaven
-    return [polyhaven.Source, ambientcg.Source, light_profiles.Source]
+    from . import ambientcg, light_profiles, people, polyhaven
+    return [polyhaven.Source, ambientcg.Source, people.Source, light_profiles.Source]
 
 
 def classes(kind: str | None = None) -> list:

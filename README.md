@@ -129,7 +129,8 @@ the list: **Insert** (on models its arrow has **Insert as proxy**), **Save to ca
   (Extensions ▸ Library settings…). Download into a watched folder — your Downloads
   folder, for instance — and the model is in the catalog, ready to drag onto the view.
 - **Online** — free CC0 assets from **Poly Haven** (polyhaven.com: HDRIs, materials, 3-D
-  models) and **ambientCG** (ambientcg.com: HDRIs, materials, decals and atlases). Choose the site in a page's
+  models) and **ambientCG** (ambientcg.com: HDRIs, materials, decals and atlases). **People** (Models page) are light, posed figures of about 1 MB made from the Microsoft Rocketbox
+  avatars (MIT), fetched one at a time from github.com/moominot/ingetrazo-persones. Choose the site in a page's
   source box. **HDRIs** become Render Studio's 360° background; **materials** come with all their maps (colour, normal, roughness, AO,
   displacement, metal…) and load the paint bucket with the colour image at the material's real
   size (ambientCG's **Decals** and **Atlases** are on the **Materials** page too, as categories of their own; they come with an opacity map), with a `<colour image>.pbr.json` manifest next to it naming the other maps for a

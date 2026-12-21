@@ -256,5 +256,16 @@
 "Suns": "태양",
 "Click the title to fold or unfold this group": "제목을 클릭하면 이 그룹을 접거나 펼칩니다",
 "the profile cannot be read": "프로파일을 읽을 수 없음",
-"Keep a file in the catalog…": "카탈로그에 파일 보관…"
+"Keep a file in the catalog…": "카탈로그에 파일 보관…",
+"People": "사람",
+"Women": "여성",
+"Men": "남성",
+"Children": "어린이",
+"Standing": "서 있음",
+"Sitting": "앉아 있음",
+"Walking": "걷는 중",
+"People from <a href=\"https://github.com/moominot/ingetrazo-persones\">ingetrazo-persones</a>, made from the Microsoft Rocketbox avatars (© 2020 Microsoft, MIT licence).": "<a href=\"https://github.com/moominot/ingetrazo-persones\">ingetrazo-persones</a>의 사람들. Microsoft Rocketbox 아바타로 제작 (© 2020 Microsoft, MIT 라이선스).",
+"Crouching": "쪼그려 앉음",
+"Lying": "누워 있음",
+"Walks in a video (Render Studio).": "동영상에서 걷습니다(Render Studio)."
 }

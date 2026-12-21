@@ -256,5 +256,16 @@
 "Suns": "Güneşler",
 "Click the title to fold or unfold this group": "Bu grubu katlamak veya açmak için başlığa tıklayın",
 "the profile cannot be read": "profil okunamıyor",
-"Keep a file in the catalog…": "Katalogda bir dosya sakla…"
+"Keep a file in the catalog…": "Katalogda bir dosya sakla…",
+"People": "İnsanlar",
+"Women": "Kadınlar",
+"Men": "Erkekler",
+"Children": "Çocuklar",
+"Standing": "Ayakta",
+"Sitting": "Oturan",
+"Walking": "Yürüyen",
+"People from <a href=\"https://github.com/moominot/ingetrazo-persones\">ingetrazo-persones</a>, made from the Microsoft Rocketbox avatars (© 2020 Microsoft, MIT licence).": "<a href=\"https://github.com/moominot/ingetrazo-persones\">ingetrazo-persones</a> kaynağından insanlar; Microsoft Rocketbox avatarlarından yapılmıştır (© 2020 Microsoft, MIT lisansı).",
+"Crouching": "Çömelen",
+"Lying": "Uzanan",
+"Walks in a video (Render Studio).": "Videoda yürür (Render Studio)."
 }

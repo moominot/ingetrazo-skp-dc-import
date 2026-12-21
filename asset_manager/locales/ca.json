@@ -252,5 +252,16 @@
 "Panels and tubes": "Plafons i tubs",
 "Suns": "Sols",
 "Click the title to fold or unfold this group": "Clica el títol per plegar o desplegar aquest grup",
-"the profile cannot be read": "no es pot llegir el perfil"
+"the profile cannot be read": "no es pot llegir el perfil",
+"People": "Persones",
+"Women": "Dones",
+"Men": "Homes",
+"Children": "Infants",
+"Standing": "Drets",
+"Sitting": "Asseguts",
+"Walking": "Caminant",
+"People from <a href=\"https://github.com/moominot/ingetrazo-persones\">ingetrazo-persones</a>, made from the Microsoft Rocketbox avatars (© 2020 Microsoft, MIT licence).": "Persones de <a href=\"https://github.com/moominot/ingetrazo-persones\">ingetrazo-persones</a>, fetes amb els avatars Microsoft Rocketbox (© 2020 Microsoft, llicència MIT).",
+"Crouching": "Acotats",
+"Lying": "Tombats",
+"Walks in a video (Render Studio).": "Camina en un vídeo (Render Studio)."
 }

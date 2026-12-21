@@ -256,5 +256,16 @@
 "Suns": "太陽",
 "Click the title to fold or unfold this group": "タイトルをクリックするとこのグループを折りたたみ/展開します",
 "the profile cannot be read": "プロファイルを読み込めません",
-"Keep a file in the catalog…": "ファイルをカタログに保管…"
+"Keep a file in the catalog…": "ファイルをカタログに保管…",
+"People": "人物",
+"Women": "女性",
+"Men": "男性",
+"Children": "子ども",
+"Standing": "立ち",
+"Sitting": "座り",
+"Walking": "歩き",
+"People from <a href=\"https://github.com/moominot/ingetrazo-persones\">ingetrazo-persones</a>, made from the Microsoft Rocketbox avatars (© 2020 Microsoft, MIT licence).": "<a href=\"https://github.com/moominot/ingetrazo-persones\">ingetrazo-persones</a> の人物。Microsoft Rocketbox のアバターから作成 (© 2020 Microsoft、MIT ライセンス)。",
+"Crouching": "しゃがみ",
+"Lying": "寝そべり",
+"Walks in a video (Render Studio).": "動画の中で歩きます（Render Studio）。"
 }

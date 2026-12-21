@@ -256,5 +256,16 @@
 "Suns": "Matahari",
 "Click the title to fold or unfold this group": "Klik judul untuk melipat atau membuka grup ini",
 "the profile cannot be read": "profil tidak dapat dibaca",
-"Keep a file in the catalog…": "Simpan berkas di katalog…"
+"Keep a file in the catalog…": "Simpan berkas di katalog…",
+"People": "Orang",
+"Women": "Wanita",
+"Men": "Pria",
+"Children": "Anak-anak",
+"Standing": "Berdiri",
+"Sitting": "Duduk",
+"Walking": "Berjalan",
+"People from <a href=\"https://github.com/moominot/ingetrazo-persones\">ingetrazo-persones</a>, made from the Microsoft Rocketbox avatars (© 2020 Microsoft, MIT licence).": "Orang dari <a href=\"https://github.com/moominot/ingetrazo-persones\">ingetrazo-persones</a>, dibuat dari avatar Microsoft Rocketbox (© 2020 Microsoft, lisensi MIT).",
+"Crouching": "Jongkok",
+"Lying": "Berbaring",
+"Walks in a video (Render Studio).": "Berjalan dalam video (Render Studio)."
 }
