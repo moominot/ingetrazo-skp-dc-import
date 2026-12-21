@@ -26,7 +26,7 @@ def setup(app):
         raise RuntimeError("Requires IngeTrazo with Extension API 2")
     from PySide6.QtCore import QTimer
 
-    from . import inventory
+    from . import inventory, sources
     from .i18n import tr
     from .icons import panel_icon
     from .panel import STAND_IN_TIP, AssetPanel
@@ -38,6 +38,12 @@ def setup(app):
         app.show_panel(dock)
         if tab is not None:
             panel.tabs.setCurrentIndex(tab)
+
+    def show_source(kind, key):
+        panel.show_source(kind, key)
+        app.show_panel(dock)
+
+    sources.show = show_source
 
     acts = {
         "open": app.add_menu_action(

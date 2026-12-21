@@ -6,6 +6,10 @@ are always there; another extension adds its own with ``register(cls)`` from its
 ``unregister(key)``. A source says what may be done with what it gives (``can_save``, ``can_export``, ``can_proxy``): the
 window greys the rest. ``notice`` is said under its list, for a library with terms of its own.
 
+A source that only answers searches, or that has more to offer than a list, brings a panel of its own instead: with
+``own_panel = True`` the window shows what its ``panel()`` returns where the list would be, and asks nothing else of it.
+``show(kind, key)`` brings the window up at a source; it is None until there is a window.
+
 An entry of a listing is a plain dict: ``id``, ``name``, ``categories`` and ``tags`` (lists of words), and whatever else
 the source wants to find there again.
 
@@ -48,9 +52,15 @@ class Source:
     can_save = True                              # a copy may stay in the user's catalog
     can_export = True                            # …or go to a file of its own
     can_proxy = True                             # a model may go in as a proxy (its full model is written to a file)
+    own_panel = False                            # it is shown with its own ``panel()``, not as a list
 
     def __init__(self, parent=None):
         self.parent = parent
+
+    def panel(self):
+        """With ``own_panel``: its widget, always the same one. It goes into the window the first time it is looked at and
+        stays there."""
+        raise NotImplementedError
 
     # -- what there is
     def listing(self, kind: str, done, refresh: bool = False) -> None:
@@ -91,6 +101,9 @@ class Source:
 
 _extra: list = []
 _listeners: list = []
+
+#: ``show(kind, key)``: the window, looking at the source ``key`` (the window's ``setup`` puts it here)
+show = None
 
 
 def builtin() -> list:

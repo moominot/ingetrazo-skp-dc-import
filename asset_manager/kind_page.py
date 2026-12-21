@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QDialogBut
                                QStyle, QToolButton, QVBoxLayout, QWidget)
 
 from . import catalog, export, icons_more, lights, online, places, previews, sources, tags, ui, wheel_guard  # noqa: F401
-from .i18n import tr
+from .i18n import OWN_WORDS, tr
 from .icons import icon
 
 _log = logging.getLogger(__name__)
@@ -123,6 +123,8 @@ class KindPage(QWidget):
         self.loaded = None                 # the online source the list was asked for
         self._cats: list = []
         self._place = None
+        self._awaited = None               # the source of the last time, while its extension has not brought it yet
+        self._guests: dict = {}            # source key -> its own panel
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 8, 0, 0)
         v.setSpacing(6)
@@ -152,6 +154,11 @@ class KindPage(QWidget):
         self.card.body_layout.addLayout(row)
         self.card.body_layout.addWidget(self.category)
         v.addWidget(self.card)
+        self.body = QWidget()              # all the rest: a source with a panel of its own takes its place
+        v.addWidget(self.body, 1)
+        v = QVBoxLayout(self.body)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(6)
 
         # -- search, refresh, menu
         self.search = QLineEdit()
@@ -238,7 +245,7 @@ class KindPage(QWidget):
         combo = self.source
         keep = combo.currentData()
         if keep is None:
-            keep = str(QSettings().value(_SETTINGS + self.kind, "cat:") or "cat:")
+            keep = self._awaited = str(QSettings().value(_SETTINGS + self.kind, "cat:") or "cat:")
         combo.blockSignals(True)
         combo.clear()
         if self.kind != "hdris":
@@ -259,6 +266,8 @@ class KindPage(QWidget):
         combo.insertSeparator(combo.count())
         for cls in sources.classes(self.kind):
             combo.addItem(tr("Online: {site}", site=tr(cls.label)), "online:" + cls.key)
+        if self._awaited is not None and combo.findData(self._awaited) >= 0:
+            keep, self._awaited = self._awaited, None
         index = combo.findData(keep)
         combo.setCurrentIndex(index if index >= 0 else combo.findData("cat:"))
         combo.blockSignals(False)
@@ -291,6 +300,7 @@ class KindPage(QWidget):
 
     def _set_place(self):
         self._place = places.place_for(self, self.where)
+        self._host()
         sizes = tuple(getattr(self._place.source, "resolutions", sources.Source.resolutions)) if self.is_online else ()
         if sizes and [self.res.itemData(i) for i in range(self.res.count())] != list(sizes):
             want = str(QSettings().value(_RES_SETTING, "") or "")
@@ -302,11 +312,30 @@ class KindPage(QWidget):
             self.res.blockSignals(False)
         self.res.setVisible(bool(sizes))
 
+    def _host(self):
+        """The panel of the source, if it has its own, or the page's list and buttons."""
+        guest = None
+        if self._place.hosted:
+            key = self._place.key
+            guest = self._guests.get(key)
+            if guest is None:
+                guest = self._guests[key] = self._place.source.panel()
+                guest.setProperty(OWN_WORDS, True)
+                self.layout().addWidget(guest, 1)
+        for other in self._guests.values():
+            if other is not guest:
+                other.hide()
+        self.body.setVisible(guest is None)
+        if guest is not None:
+            guest.show()
+        self.panel.sync_status()
+
     def resolution(self) -> str:
         return self.res.currentData() or "1k"
 
     def _source_chosen(self):
         QSettings().setValue(_SETTINGS + self.kind, self.where)
+        self._awaited = None
         self._set_place()
         self.category.blockSignals(True)
         self.category.clear()
@@ -317,6 +346,9 @@ class KindPage(QWidget):
     # --- the list --------------------------------------------------------------------
     def shown(self):
         """The tab (or another source) came into view."""
+        if self._place.hosted:
+            self.fill()                    # (nothing: the categories of the place before go)
+            return
         if self.is_online:
             if self.loaded != self.where:
                 self.load_online()

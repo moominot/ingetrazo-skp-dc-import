@@ -111,12 +111,25 @@ def _fix_widget(w) -> None:
                 head.setText(i, tr(head.text(i)))
 
 
+#: a widget with this property says its words by itself (another extension's panel): neither it nor what is in it is touched
+OWN_WORDS = "asset_manager_own_words"
+
+
+def _tree(w):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QWidget
+    if w.property(OWN_WORDS):
+        return
+    yield w
+    for child in w.findChildren(QWidget, options=Qt.FindDirectChildrenOnly):
+        yield from _tree(child)
+
+
 def translate_tree(root) -> None:
     """Translate the texts ``root`` and its widgets show now."""
     if not catalog():
         return
-    from PySide6.QtWidgets import QWidget
-    for w in [root, *root.findChildren(QWidget)]:
+    for w in list(_tree(root)):
         try:
             _fix_widget(w)
         except Exception:  # noqa: BLE001 - a missed text must never break a panel

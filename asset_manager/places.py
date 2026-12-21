@@ -35,13 +35,16 @@ def place_for(page, where: str):
         return Drawing(page)
     if where == "ready":
         return Ready(page)
-    if where.startswith("online:") and sources.find(where[7:]) is not None:
-        return Online(page, where[7:])
+    cls = sources.find(where[7:]) if where.startswith("online:") else None
+    if cls is not None:
+        return Hosted(page, where[7:]) if cls.own_panel else Online(page, where[7:])
     return Catalog(page, where[4:] if where.startswith("cat:") else "")
 
 
 class Place:
+    source = None                                # the online source, when it is one
     online = False
+    hosted = False                               # shown by the panel of its source, not by the page's list
     drawing = False
 
     def __init__(self, page):
@@ -277,6 +280,19 @@ class Ready(Place):
 
 
 # --- an online source --------------------------------------------------------------------------
+class Hosted(Place):
+    """A source with a panel of its own: there is nothing for the page to list."""
+    hosted = True
+
+    def __init__(self, page, key: str):
+        super().__init__(page)
+        self.key = key
+
+    @property
+    def source(self):
+        return self.panel.source_for(self.key)
+
+
 class Online(Place):
     online = True
 

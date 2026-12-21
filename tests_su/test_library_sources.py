@@ -127,6 +127,32 @@ ok(models.source.findData("online:shop") < 0 and models.where == "cat:", "…and
 try: sources.register(type("Bad", (sources.Source,), {"key": "polyhaven", "kinds": ("models",)})); ok(False, "a built-in source cannot be taken over")
 except ValueError: ok(True, "a built-in source cannot be taken over")
 
+# --- a source with a panel of its own
+from PySide6.QtWidgets import QLabel, QVBoxLayout
+from asset_manager import i18n
+guest = QWidget(); QVBoxLayout(guest).addWidget(QLabel("Insert"))
+class Room(sources.Source):
+    key, label, kinds, resolutions, own_panel = "room", "Room", ("models",), (), True
+    def panel(self): return guest
+panel._say("abans"); sources.register(Room); models.set_source("online:room"); qa.processEvents()
+ok(guest.isVisible() and not models.body.isVisible() and not models.category.isVisible() and not models.res.isVisible()
+   and models.source.isVisible() and not panel.status.isVisible(), "a source's own panel takes the place of the list, the buttons and the messages")
+panel._say("hola"); ok(panel.status.isVisible(), "…but a message is still seen"); panel._say("")
+old = i18n._lookup, i18n.catalog; i18n._lookup = lambda t: "Insereix" if t == "Insert" else t; i18n.catalog = lambda: {"x": "y"}
+i18n.translate_tree(panel); i18n._lookup, i18n.catalog = old
+ok(guest.findChild(QLabel).text() == "Insert", "…its words are its own")
+panel.show_kind("lights"); qa.processEvents(); ok(panel.status.isVisible() and not guest.isVisible(), "…another tab is as always")
+panel.show_source("models", "room"); qa.processEvents(); ok(guest.isVisible() and panel.current_page() is models, "…and it can be asked for")
+panel.refresh_catalog(); settle(); ok(models.where == "online:room" and guest.isVisible(), "…reading the catalog leaves it there")
+models.set_source("cat:"); settle(); ok(models.body.isVisible() and not guest.isVisible() and models.list.count() >= 0 and panel.status.isVisible(), "…the catalog again")
+models.set_source("online:room"); sources.unregister("room"); qa.processEvents()
+ok(models.where == "cat:" and models.body.isVisible() and not guest.isVisible(), "…and it goes with its extension")
+QSettings().setValue(__import__("asset_manager.kind_page", fromlist=["x"])._SETTINGS + "models", "online:room")
+later = AssetPanel(App()); ok(later.pages["models"].where == "cat:", "the source of the last time is not there yet: the catalog")
+sources.register(Room); ok(later.pages["models"].where == "online:room", "…and it is looked at when its extension brings it")
+sources.unregister("room"); later.pages["models"].set_source("drawing"); sources.register(Room)
+ok(later.pages["models"].where == "drawing", "…unless another was chosen meanwhile"); sources.unregister("room"); later.deleteLater()
+
 # --- files of other programs
 cube = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(0,0,1),(1,0,1),(1,1,1),(0,1,1)]
 quads = [(1,4,3,2),(5,6,7,8),(1,2,6,5),(2,3,7,6),(3,4,8,7),(4,1,5,8)]

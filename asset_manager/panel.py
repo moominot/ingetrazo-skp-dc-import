@@ -194,6 +194,12 @@ class AssetPanel(QWidget):
     # --- helpers -----------------------------------------------------------------
     def _say(self, text):
         self.status.setText(text)
+        self.sync_status()
+
+    def sync_status(self):
+        """The line of messages, or no line where a source shows its own panel, with its own messages."""
+        page = self.current_page()
+        self.status.setVisible(bool(self.status.text()) or page is None or page.place is None or not page.place.hosted)
 
     @property
     def _vp(self):
@@ -294,6 +300,7 @@ class AssetPanel(QWidget):
         return self.tabs.currentWidget()
 
     def _tab_shown(self, _index):
+        self.sync_status()
         if self.isVisible():
             self.current_page().shown()
 
@@ -310,6 +317,11 @@ class AssetPanel(QWidget):
             page.fill_sources()
             if page.where != was and page.isVisible():
                 page.shown()
+
+    def show_source(self, kind, key):
+        """The tab of ``kind``, looking at the online source ``key``."""
+        self.show_kind(kind)
+        self.pages[kind].set_source("online:" + key)
 
     def show_online(self):
         """The tab in view looks at its first free online site."""
