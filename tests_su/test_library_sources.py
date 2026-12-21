@@ -199,7 +199,7 @@ ok(got[0][1] == "" and len(net.asked) == asked + 2 and any(u.endswith("walk/c-wa
 info = people.walk_info(ws["c-walks"])
 ok(info and info["glb"].endswith("c-walks.glb") and info["cycle"]["speed"] == 1.0, f"…which Render Studio is told of ({info})")
 ok(people.walk_info(es[0]) is None, "…and a standing one has none")
-words = [people.Source.label, people.Source.credit, "Walks in a video (Render Studio).", "Women", "Men", "Children", "Standing", "Sitting", "Walking", "Crouching", "Lying"]
+words = [people.Source.label, people.Source.credit, "Walks in a video (Render Studio).", "Women", "Men", "Children", "Groups", "Animals", "Standing", "Sitting", "Walking", "Crouching", "Lying"]
 missing = [(f.stem, w) for f in (pathlib.Path(EXT) / "asset_manager" / "locales").glob("*.json") for w in words if w not in json.loads(f.read_text(encoding="utf-8"))]
 ok(not missing, f"its texts are in every language ({missing[:3]})")
 
