@@ -73,7 +73,7 @@ box says where to look (the drawing, the whole catalog or one of its folders, or
 **category** filter, an **Update** button and a menu (≡) for the catalog's folders, the model sites and the settings. Under
 the list: **Insert** (on models its arrow has **Insert as proxy**), **Save to catalog** and **Export…**.
 
-- **Lights** (with Render Studio, in a version that has the **Library** button beside Materials and Lights): the lights of the
+- **Lights** (with Render Studio 0.38.0 or later): the lights of the
   drawing, Render Studio's ready-made ones, the ones you keep and nineteen public-domain light profiles (IES). **Insert** and
   click in the view where the light goes. Render Studio's windows of lights and materials have a **Library** button that
   keeps the chosen one in the catalog.
@@ -174,7 +174,7 @@ the list: **Insert** (on models its arrow has **Insert as proxy**), **Save to ca
 
 ![The right-click menu on a proxy](docs/asset_manager_proxy_menu.png)
 
-Every change is one undo step. A long import (the .skp menu, Insert in the catalog, a model dropped from a file) shows a progress window: reading the file, building the parts, preparing the drawing. Versions: skp_dc_import 0.9.0, dc_tools 0.3.9, asset_manager 0.9.0, for IngeTrazo 0.6 (Extension API 2).
+Every change is one undo step. A long import (the .skp menu, Insert in the catalog, a model dropped from a file) shows a progress window: reading the file, building the parts, preparing the drawing. Versions: skp_dc_import 0.9.0, dc_tools 0.3.9, asset_manager 0.10.0, for IngeTrazo 0.6 (Extension API 2).
 
 **Languages.** The three extensions speak every language IngeTrazo does: English, Español, Català, Português (Brasil), 简体中文, 正體中文, Italiano, Bahasa Indonesia, Français, Deutsch, Polski, Русский, Tiếng Việt, ລາວ, ไทย, 日本語, 한국어, Українська, العربية, Български and Türkçe. They follow the language chosen in IngeTrazo; a text without a translation shows in English.
 

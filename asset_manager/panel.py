@@ -9,8 +9,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QFileSystemWatcher, QMimeData, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QDrag, QIcon, QImageReader, QPixmap, QVector3D
-from PySide6.QtWidgets import (QApplication, QLabel, QListWidget, QMessageBox, QSizePolicy, QTabWidget,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QLabel, QListWidget, QMessageBox, QSizePolicy, QStyledItemDelegate,
+                               QTabWidget, QVBoxLayout, QWidget)
 
 from . import wheel_guard
 from . import (catalog, export, inventory, kind_page, lights, online, place, places, previews, reading, sources,
@@ -26,6 +26,24 @@ PROXY_TIP = ("Insert a light envelope (its outer shape, without detail) in the m
              "next to the drawing (folder «<drawing>_proxies») and the render uses it. "
              "Good for heavy models such as trees and furniture. Dynamic components inside "
              "cannot be changed while the model is a proxy.")
+
+
+class _Cell(QStyledItemDelegate):
+    """Every cell of the grid as high as the grid: a picture and two lines of name. (The list measures only its first
+    item, and with a short name there the names of all the others were cut to one line.)"""
+
+    def sizeHint(self, option, index):  # noqa: N802
+        grid = self.parent().gridSize()
+        return grid if grid.isValid() else super().sizeHint(option, index)
+
+    def initStyleOption(self, option, index):  # noqa: N802
+        super().initStyleOption(option, index)
+        option.displayAlignment = Qt.AlignHCenter | Qt.AlignTop
+        fm, room = option.fontMetrics, self.parent().gridSize().width() - 8
+        text, wrap = option.text, int(Qt.AlignHCenter | Qt.TextWordWrap)
+        while len(option.text) > 1 and fm.boundingRect(0, 0, room, 9999, wrap, option.text).height() > 2 * fm.lineSpacing():
+            text = text[:-1].rstrip()                          # (the whole name is in the tip)
+            option.text = text + "…"
 
 
 class DragList(QListWidget):
@@ -44,8 +62,9 @@ class DragList(QListWidget):
             self.setViewMode(QListWidget.IconMode)
             self.setResizeMode(QListWidget.Adjust)
             self.setMovement(QListWidget.Static)
-            self.setGridSize(QSize(icon + 14, icon + 40))
+            self.setGridSize(QSize(icon + 14, icon + max(40, 8 + 2 * self.fontMetrics().lineSpacing())))
             self.setWordWrap(True)
+            self.setItemDelegate(_Cell(self))
         self.setUniformItemSizes(True)
         self.setDragEnabled(True)
         self.setDragDropMode(QListWidget.DragOnly)

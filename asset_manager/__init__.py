@@ -14,7 +14,7 @@ format of the Proxies extension (``group.ext["proxy_tool"]``).
 """
 from __future__ import annotations
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 import logging
 

@@ -248,4 +248,14 @@ catalog.remove_folder(mixed); catalog.add_folder(mixed); ok(catalog.kinds_of(mix
 catalog.remove_folder(mixed); panel.refresh_catalog(); settle()
 ok({k: sources(p) for k, p in panel.pages.items()} == before, "all as it was")
 ui_settings.FolderDialog, QFileDialog.getExistingDirectory = real_dialog, real_pick
+from asset_manager.panel import DragList
+grid = DragList(None, grid=True); grid.resize(330, 400)
+for n in ("Ase", "Home que camina", "Un nom tan llarg que no hi cap en dues linies de cap manera"): grid.addItem(n)
+grid.show(); settle()
+high = {grid.visualItemRect(grid.item(i)).height() for i in range(3)}
+ok(high == {grid.gridSize().height()} and grid.gridSize().height() >= grid.iconSize().height() + 2 * grid.fontMetrics().lineSpacing(),
+   f"a short first name does not cut the others to one line ({high})")
+from PySide6.QtWidgets import QStyleOptionViewItem
+opt = QStyleOptionViewItem(); grid.itemDelegate().initStyleOption(opt, grid.model().index(2, 0))
+ok(opt.text.endswith("…"), "a name of three lines ends in «…» on the second"); grid.close()
 print("FAILED" if fails else "ALL OK"); sys.exit(1 if fails else 0)
