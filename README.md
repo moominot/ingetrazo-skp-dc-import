@@ -77,8 +77,10 @@ the list: **Insert** (on models its arrow has **Insert as proxy**), **Save to ca
   drawing, Render Studio's ready-made ones, the ones you keep and nineteen public-domain light profiles (IES). **Insert** and
   click in the view where the light goes. Render Studio's windows of lights and materials have a **Library** button that
   keeps the chosen one in the catalog.
+  A light is kept and exported as an `.iglight`, one file with its settings and its profile inside, which Render Studio's
+  **Load…** opens too. The `.rslight` files of before are still read.
 - **File…** inserts a file of your computer without adding it to the catalog (its arrow keeps it there): `.igz`, `.skp`,
-  `.gltf`, `.glb` (compressed with Draco too), `.obj`, `.dae`, `.stl`, `.dxf`, `.dwg` and `.ies`.
+  `.gltf`, `.glb` (compressed with Draco too), `.obj`, `.dae`, `.stl`, `.dxf`, `.dwg`, `.ies` and `.iglight`.
 - **Materials with a name**: what a model brings without a name is called after the component («Armchair · 1»), so it can be
   chosen and edited in Render Studio. A model whose materials are all in **one picture** (a texture atlas) comes with them
   told apart by colour; it looks the same. Two materials of one colour stay together.

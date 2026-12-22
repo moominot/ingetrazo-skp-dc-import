@@ -540,7 +540,7 @@ def _light_items(d: Path, files, root: Path) -> tuple[list[Item], set]:
     """The saved lights of folder ``d``, and the profiles that are theirs (not listed again on their own)."""
     items, used = [], set()
     for fn in files:
-        if not fn.lower().endswith(lights.SUFFIX):
+        if not fn.lower().endswith(lights.SAVED):
             continue
         light = lights.read(d / fn)
         if light is None:
@@ -556,7 +556,7 @@ def light_of(item: Item) -> dict | None:
     """The light an item stands for, whole."""
     if item.uid:
         return dict(item.light or {})
-    if item.path.suffix.lower() == lights.SUFFIX:
+    if item.path.suffix.lower() in lights.SAVED:
         return lights.read(item.path)
     return lights.from_profile(extract(item) if item.member else item.path, item.name)
 
@@ -569,7 +569,7 @@ def items_of(path) -> list[Item]:
         return _zip_items(path, path.parent)
     if suffix in (IGMAT, SKM, RSMAT) or path.name.lower().endswith(MANIFEST_END):
         return _manifest_items(path.parent, [path.name], path.parent)[0]
-    if suffix == lights.SUFFIX:
+    if suffix in lights.SAVED:
         return _light_items(path.parent, [path.name], path.parent)[0]
     item = Item(path.stem, path, None, path.parent, size=_file_size(path))
     from .materials import IMAGE_SUFFIXES
@@ -871,9 +871,10 @@ def save_light(name: str, light: dict, dest: Path | None = None):
     """A light into the catalog, with its profile. Returns ``(file, newly saved)``."""
     from .online import safe_name
     out_dir = Path(dest) if dest is not None else _target_dir("lights", name)
-    path = out_dir / (safe_name(name) + lights.SUFFIX)
-    if path.is_file():
-        return path, False
+    for suffix in lights.SAVED:
+        path = out_dir / (safe_name(name) + suffix)
+        if path.is_file():
+            return path, False
     return lights.write(out_dir, name, light), True
 
 

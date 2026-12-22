@@ -1,24 +1,35 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Lights in the Library: a light saved from Render Studio (``.rslight``: its settings, with its .ies profile beside it) or
+"""Lights in the Library: a light saved from Render Studio (``.iglight``: its settings, with its .ies profile inside) or
 a photometric profile on its own (``.ies``). What a light is, its units and its cleaning belong to Render Studio
 (``render_studio/lights.py``); here only what is needed to keep, list and picture one.
 
-A ``.rslight`` is JSON::
+An ``.iglight`` is to a light what IngeTrazo's ``.igmat`` is to a material, one file with all it needs, and the same one
+Render Studio saves (``render_studio/light_file.py``). A ZIP::
 
-    {"format": "render-studio-light", "version": 1, "name": "…", "light": {…, "ies": "<file beside it>"}}
+    light.json      {"format": 1, "name": "…", "light": {…, "ies": "profiles/<file>"}}
+    profiles/       the light's profile, as it is
 
-with no place in the light (``id``, ``pos``): it gets them where it is put."""
+with no place in the light (``id``, ``pos``): it gets them where it is put. The ``.rslight`` files of before (JSON, with the
+profile beside them) are still read, never written."""
 from __future__ import annotations
 
+import hashlib
 import json
 import math
-import shutil
+import os
+import zipfile
 from pathlib import Path
 
-SUFFIX = ".rslight"
+SUFFIX = ".iglight"
+OLD_SUFFIX = ".rslight"
+SAVED = (SUFFIX, OLD_SUFFIX)                     # a light with its settings
 IES = ".ies"
-SUFFIXES = (SUFFIX, IES)
-FORMAT = "render-studio-light"
+SUFFIXES = SAVED + (IES,)
+FORMAT = 1                                       # the newest .iglight this version reads
+_OLD_FORMAT = "render-studio-light"
+_DOC = "light.json"
+_PROFILES = "profiles/"
+_MAX_IES = 4 << 20
 TYPES = ("point", "spot", "area", "sun")
 _MAX_DOC = 32 << 20                              # (a light edited in Blender carries its .blend)
 _PLACE = ("id", "pos", "on")                     # what a light in a drawing has and one on the shelf has not
@@ -29,41 +40,96 @@ def portable(light: dict) -> dict:
 
 
 def write(folder: Path, name: str, light: dict, stem: str = "") -> Path:
-    """``light`` as ``folder/<name>.rslight`` (or ``stem``), its profile copied beside it."""
+    """``light`` as ``folder/<name>.iglight`` (or ``stem``), its profile inside."""
     from .online import safe_name
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     data = portable(light)
-    ies = data.pop("ies", "") or ""
-    if ies and Path(ies).is_file():
-        target = folder / (safe_name(Path(ies).stem) + IES)
-        if Path(ies).resolve() != target.resolve():
-            shutil.copy2(ies, target)
-        data["ies"] = target.name
     data["name"] = name
+    ies, profile = data.pop("ies", "") or "", None
+    if ies and Path(ies).is_file():
+        profile = Path(ies).read_bytes()
+        data["ies"] = _PROFILES + Path(ies).name
     path = folder / ((stem or safe_name(name)) + SUFFIX)
-    path.write_text(json.dumps({"format": FORMAT, "version": 1, "name": name, "light": data}, indent=1,
-                               ensure_ascii=False), encoding="utf-8")
+    # beside it first, then over it: a failure half way leaves the file that was there
+    part = path.with_name(path.name + ".part")
+    try:
+        with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr(_DOC, json.dumps({"format": FORMAT, "name": name, "light": data}, indent=1, ensure_ascii=False))
+            if profile is not None:
+                zf.writestr(data["ies"], profile)
+        os.replace(part, path)
+    except OSError:
+        part.unlink(missing_ok=True)
+        raise
     return path
 
 
 def read(path: Path) -> dict | None:
-    """The light in a ``.rslight`` (its profile's path made whole), or None when it is not one."""
+    """The light in an ``.iglight`` or an old ``.rslight`` (its profile, a file with its whole path), or None when it is
+    not one."""
     path = Path(path)
     try:
-        if path.stat().st_size > _MAX_DOC:
-            return None
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        if zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path) as zf:
+                return _read_zip(zf, path)
+        return _read_old(path)
+    except (OSError, ValueError, KeyError, RuntimeError, NotImplementedError, zipfile.BadZipFile):
         return None
-    light = data.get("light") if isinstance(data, dict) and data.get("format") == FORMAT else None
+
+
+def _read_zip(zf, path: Path) -> dict | None:
+    if zf.getinfo(_DOC).file_size > _MAX_DOC:
+        return None
+    data = json.loads(zf.read(_DOC).decode("utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("format"), int) or data["format"] > FORMAT:
+        return None
+    light = _light(data, path)
+    if light is None:
+        return None
+    member, light["ies"] = str(light.get("ies") or ""), ""
+    if member.startswith(_PROFILES) and member in zf.namelist() and zf.getinfo(member).file_size <= _MAX_IES:
+        light["ies"] = _keep_profile(zf.read(member), member)
+    return light
+
+
+def _read_old(path: Path) -> dict | None:
+    if path.stat().st_size > _MAX_DOC:
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    light = _light(data, path) if isinstance(data, dict) and data.get("format") == _OLD_FORMAT else None
+    if light is None:
+        return None
+    ies = str(light.get("ies") or "")
+    light["ies"] = str(path.parent / ies) if ies and ies == Path(ies).name and ":" not in ies else ""
+    return light
+
+
+def _light(data: dict, path: Path) -> dict | None:
+    light = data.get("light")
     if not isinstance(light, dict) or light.get("type") not in TYPES:
         return None
     light = portable(light)
     light["name"] = str(data.get("name") or light.get("name") or path.stem)
-    ies = str(light.get("ies") or "")
-    light["ies"] = str(path.parent / ies) if ies and ies == Path(ies).name and ":" not in ies else ""
     return light
+
+
+def _keep_profile(data: bytes, member: str) -> str:
+    """The profile as a file (the same one for the same content), or "" when it cannot be written. A drawing keeps the
+    path of its lights' profiles, so not in a temporary folder."""
+    from . import catalog
+    name = "".join(c for c in member.replace("\\", "/").rsplit("/", 1)[-1] if c.isalnum() or c in " ._-").strip(" .")
+    if not name.lower().endswith(IES):
+        name += IES
+    try:
+        folder = catalog.home() / "kept_profiles"
+        folder.mkdir(parents=True, exist_ok=True)
+        target = folder / f"{hashlib.sha1(data).hexdigest()[:12]}-{name[-80:]}"
+        if not target.is_file() or target.read_bytes() != data:
+            target.write_bytes(data)
+        return str(target)
+    except OSError:
+        return ""
 
 
 def from_profile(path: Path, name: str = "") -> dict | None:

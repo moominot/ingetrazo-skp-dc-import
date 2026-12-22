@@ -50,12 +50,22 @@ ok(profile is not None and 2400 < profile["flux"] < 2700, f"a profile is read, w
 (tmp / "dolent.ies").write_text("TILT=NONE\n1 2 3"); ok(lights.read_ies(tmp / "dolent.ies") is None, "a broken one is refused")
 light = {"id": "abc", "pos": [1, 2, 3], "type": "spot", "name": "x", "power": 700.0, "unit": "lm", "kelvin": 3000, "spot_angle": 40.0, "ies": str(tmp / "foco.ies")}
 path, fresh = catalog.save_light("Focus menjador", light)
-doc = json.loads(path.read_text(encoding="utf-8"))
-ok(fresh and path.suffix == ".rslight" and doc["light"]["ies"] == "foco.ies" and (path.parent / "foco.ies").is_file()
-   and "pos" not in doc["light"] and "id" not in doc["light"], "a light is kept with its profile beside it, without its place")
-ok(str(tmp) not in path.read_text(encoding="utf-8"), "…and no path of this computer")
-ok(lights.read(path)["ies"] == str(path.parent / "foco.ies"), "…whose path is made whole when it is read")
-doc["light"]["ies"] = "../../secret.ies"; (tmp / "mal.rslight").write_text(json.dumps(doc))
+with zipfile.ZipFile(path) as z: raw = z.read("light.json").decode("utf-8"); inside = z.namelist()
+doc = json.loads(raw)
+ok(fresh and path.suffix == ".iglight" and inside == ["light.json", "profiles/foco.ies"] and doc["light"]["ies"] == inside[1]
+   and "pos" not in doc["light"] and "id" not in doc["light"], "a light is kept with its profile inside, without its place")
+ok([p.name for p in path.parent.iterdir()] == [path.name] and str(tmp) not in raw, "…one file, and no path of this computer")
+ok(pathlib.Path(lights.read(path)["ies"]).read_text() == IES and lights.read(path)["ies"] == lights.read(path)["ies"], "…and its profile is a file when it is read")
+old = {"format": "render-studio-light", "version": 1, "name": "Antic", "light": {"type": "spot", "power": 55.0, "ies": "foco.ies"}}
+(tmp / "antic.rslight").write_text(json.dumps(old))
+ok(lights.read(tmp / "antic.rslight")["ies"] == str(tmp / "foco.ies") and [i.name for i in catalog.items_of(tmp / "antic.rslight")] == ["Antic"]
+   and [i.name for i in catalog.scan(tmp) if i.is_light and i.path.parent == tmp] == ["Antic", "dolent"], "an .rslight of before is still read and listed")
+with zipfile.ZipFile(tmp / "mal.iglight", "w") as z: z.writestr("light.json", '{"format": 1, "light": {"type": "spot", "ies": "../x.ies"}}'); z.writestr("../x.ies", IES)
+with zipfile.ZipFile(tmp / "nou.iglight", "w") as z: z.writestr("light.json", '{"format": 9, "light": {"type": "spot"}}')
+(tmp / "buit.iglight").write_text("{}")
+ok(lights.read(tmp / "mal.iglight")["ies"] == "" and lights.read(tmp / "nou.iglight") is None and lights.read(tmp / "buit.iglight") is None,
+   "a file that is not a light is refused, and a profile out of its place left out")
+doc = old; doc["light"]["ies"] = "../../secret.ies"; (tmp / "mal.rslight").write_text(json.dumps(doc))
 ok(lights.read(tmp / "mal.rslight")["ies"] == "", "a profile outside its folder is not followed")
 ok(catalog.save_light("Focus menjador", light)[1] is False, "the same name twice is not saved twice")
 found = [i for i in catalog.scan() if i.is_light]
@@ -87,7 +97,7 @@ link = Link(); studio.link = lambda: link
 page.insert(); ok(link.put[-1]["spot_angle"] == 40.0 and link.put[-1]["ies"].endswith("foco.ies"), "Insert gives Render Studio the light, whole")
 page.set_source("drawing"); ok(names() == ["Penjant"], "the drawing's lights")
 page.list.setCurrentRow(0); page.save(); settle()
-ok((catalog.default_folder() / "Lights").rglob("Penjant.rslight") and any(i.name == "Penjant" for i in panel._cat_items), "Save keeps one in the catalog")
+ok(list((catalog.default_folder() / "Lights").rglob("Penjant.iglight")) and any(i.name == "Penjant" for i in panel._cat_items), "Save keeps one in the catalog")
 page.set_source("ready"); ok(names() == ["Bulb", "Extra sun"] and page.category.count() == 3, f"the ready-made ones, by kind ({names()})")
 page.open_file(str(tmp / "foco.ies"))
 ok(link.put[-1]["type"] == "point" and link.put[-1]["power"] == round(profile["flux"]), "«File…» with a profile: a light of its lumens")
