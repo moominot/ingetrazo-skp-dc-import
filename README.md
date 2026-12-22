@@ -2,6 +2,13 @@
 
 **Website of the extensions:** <https://moominot.github.io/extensions-ingetrazo/>
 
+> **IngeTrazo 0.6.6 or later does what `dc_tools` and `skp_dc_import` do, without any extension:** it opens a `.skp`
+> keeping its dynamic components, changes their options, edits their attributes and formulas, and exports them back to
+> `.skp`. The two extensions are retired from the author's catalog, and their code and packages stay here for earlier
+> versions of IngeTrazo: [dc_tools 0.3.9](https://github.com/moominot/ingetrazo-skp-dc-import/releases/tag/dc_tools-v0.3.9)
+> and [skp_dc_import 0.9.0](https://github.com/moominot/ingetrazo-skp-dc-import/releases/tag/skp_dc_import-v0.9.0).
+> **Render Studio Library** (`asset_manager`) is not affected and is still developed here.
+
 Three [IngeTrazo](https://github.com/ingelibre/ingetrazo) extensions that share one data format
 (SketchUp's own Dynamic Components attributes, kept in `group.ext["skp_dc_import"]`) and
 install independently:
