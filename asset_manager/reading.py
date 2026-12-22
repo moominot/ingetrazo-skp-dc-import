@@ -43,14 +43,15 @@ class Reader(QObject):
         reason = next(iter(self._waiting))
         roots = self._waiting.pop(reason)
         watched = set(catalog.watched())         # (the settings are read here, not in the thread)
+        kinds = {root: catalog.kinds_of(root) for root in roots}
         self._busy = True
-        threading.Thread(target=self._work, args=(reason, roots, watched), daemon=True, name="library-catalog").start()
+        threading.Thread(target=self._work, args=(reason, roots, watched, kinds), daemon=True, name="library-catalog").start()
 
-    def _work(self, reason, roots, watched) -> None:
+    def _work(self, reason, roots, watched, kinds) -> None:
         items, folders = {}, {}
         for root in roots:
             try:
-                items[str(root)] = catalog.scan(root)
+                items[str(root)] = catalog.scan(root, kinds[root])
                 if root in watched:
                     folders[str(root)] = [str(d) for d in catalog.subfolders(root)]
             except Exception:  # noqa: BLE001 - a folder that cannot be read does not hide the others

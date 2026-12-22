@@ -29,6 +29,8 @@ _INCH = 0.0254                   # a .skm gives the tile size in inches
 ZIP_LIKE = (".zip", IGMAT, SKM)  # files whose members are read from inside
 #: sub-folders of the extension's own folder where saved assets go
 SAVE_DIRS = {"materials": "Materials", "models": "Models", "hdris": "Backgrounds", "lights": "Lights"}
+#: what a folder can be said to hold (the window's tabs) -> the ``type_key`` of those items
+KIND_TYPES = {"models": "model", "materials": "material", "hdris": "background", "lights": "light"}
 _SETTINGS_KEY = "asset_manager/folders"
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 _SKP_HEAD = 512 * 1024           # the preview sits in the first bytes
@@ -180,7 +182,58 @@ def remove_folder(path) -> bool:
         return False
     _save([q for q in current[1:] if q != p])
     set_watched(p, False)
+    set_kinds(p, ())
     return True
+
+
+# --- what each folder holds ----------------------------------------------------
+_KINDS_KEY = "asset_manager/folder_kinds"
+
+
+def _all_kinds() -> dict[str, tuple]:
+    """``{folder: its kinds}``, only of the folders that were told what they hold."""
+    import json
+    try:
+        data = json.loads(_settings().value(_KINDS_KEY, "") or "{}")
+        return {str(f): tuple(k for k in KIND_TYPES if k in kinds) for f, kinds in data.items()}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def kinds_of(path) -> tuple:
+    """What the user said the folder holds (keys of ``KIND_TYPES``); () = whatever is found in it. The extension's own
+    folder holds everything that is saved, so it is never told."""
+    p = Path(path)
+    if p == default_folder():
+        return ()
+    return next((k for f, k in _all_kinds().items() if Path(f) == p), ())
+
+
+def set_kinds(path, kinds) -> None:
+    import json
+    p = Path(path)
+    data = {f: k for f, k in _all_kinds().items() if Path(f) != p and k}
+    kinds = [k for k in KIND_TYPES if k in kinds]
+    if kinds and len(kinds) < len(KIND_TYPES):       # (all of them is what a folder does untold)
+        data[str(p)] = kinds
+    _settings().setValue(_KINDS_KEY, json.dumps(data))
+
+
+def holds(path, kind: str) -> bool:
+    """Whether the folder is one to look for ``kind`` in."""
+    kinds = kinds_of(path)
+    return not kinds or kind in kinds
+
+
+def _of_kinds(items, kinds) -> list[Item]:
+    types = {KIND_TYPES[k] for k in kinds}
+    return [i for i in items if not types or i.type_key in types]
+
+
+def as_told(items) -> list[Item]:
+    """``items`` without those of a kind their folder is not said to hold."""
+    kinds = {f: kinds_of(f) for f in {i.folder for i in items} if f is not None}
+    return [i for i in items if _of_kinds([i], kinds.get(i.folder, ()))]
 
 
 # --- folders watched in real time ----------------------------------------------
@@ -615,14 +668,15 @@ def in_order(items) -> list[Item]:
     return sorted(items, key=lambda i: (i.name.lower(), i.key.lower()))
 
 
-def scan(folder: Path | None = None) -> list[Item]:
+def scan(folder: Path | None = None, kinds=()) -> list[Item]:
     """The models, backgrounds and material sets under ``folder``
     (subfolders and zips included), by name; with no folder, those of every
-    catalog folder."""
+    catalog folder. ``kinds``: only those (keys of ``KIND_TYPES``); every
+    catalog folder has its own."""
     from . import materials
-    roots = [Path(folder)] if folder else folders()
+    roots = [(Path(folder), tuple(kinds))] if folder else [(f, kinds_of(f)) for f in folders()]
     items = []
-    for root in roots:
+    for root, kinds in roots:
         if not root.is_dir():
             continue
         found = []
@@ -632,12 +686,14 @@ def scan(folder: Path | None = None) -> list[Item]:
             if any(fn.lower().endswith((".gltf", ".glb", ".obj", ".dae")) for fn in files):
                 model_dirs.add(d)
             # a model's textures (in its folder or below) are not materials
-            has_model = d in model_dirs or any(q in model_dirs for q in d.parents)
+            # (unless the folder is said to hold no models: then the pictures are what it is for)
+            has_model = ((not kinds or "models" in kinds)
+                         and (d in model_dirs or any(q in model_dirs for q in d.parents)))
             saved, used = _manifest_items(d, files, root)
             found += saved
             images = [fn for fn in files if fn.lower().endswith(materials.IMAGE_SUFFIXES)
                       and fn not in used]
-            loose = [] if has_model else materials.find_sets(images)
+            loose = [] if has_model or (kinds and "materials" not in kinds) else materials.find_sets(images)
             in_sets = {n for m in loose for n in m.values()}
             shone, profiles = _light_items(d, files, root)
             found += shone
@@ -660,7 +716,7 @@ def scan(folder: Path | None = None) -> list[Item]:
                 found.append(Item(materials.set_name(maps["color"], d.name), color, color,
                                   root, maps=maps,
                                   size=sum(_file_size(d / m) for m in maps.values())))
-        items += found
+        items += _of_kinds(found, kinds)
     return in_order(items)
 
 

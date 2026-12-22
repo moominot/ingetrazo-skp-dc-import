@@ -25,7 +25,7 @@ ICON = 80
 DYN_MARK = "⚙ "
 ORIGIN = QVector3D(0.0, 0.0, 0.0)
 #: the catalog's ``Item.type_key`` each tab shows
-TYPE_KEYS = {"models": "model", "materials": "material", "hdris": "background", "lights": "light"}
+TYPE_KEYS = catalog.KIND_TYPES
 NEEDS_STUDIO = "Lights need the Render Studio extension (this version of the Library goes with its latest one)."
 
 
