@@ -441,7 +441,7 @@ class AssetPanel(QWidget):
 
     def refresh_catalog(self):
         """Read every folder again, in the background."""
-        self._cat_items = self._cat_items or []
+        self._cat_items = catalog.as_told(self._cat_items or [])
         for page in self.pages.values():
             page.fill_sources()
         self.reader.read(catalog.folders(), "all")
@@ -554,10 +554,25 @@ class AssetPanel(QWidget):
         if path is None:
             return
         self.refresh_catalog()
-        self.current_page().set_source("cat:" + str(path))
+        self._show_folder(path)
         live = catalog.is_watched(path)
         self._say(tr("Added {path}", path=path) + (" " + tr("(watched in real time).") if live else
                                                    " " + tr("(press Update to read it again).")))
+
+    def _show_folder(self, path):
+        """The folder in view, on the open tab or, when it holds nothing for it, on the first one it is for."""
+        page = self.current_page()
+        if not catalog.holds(path, page.kind):
+            self.show_kind(catalog.kinds_of(path)[0])
+            page = self.current_page()
+        page.set_source("cat:" + str(path))
+
+    def edit_folder(self, folder):
+        """Say again what a folder holds, and whether it is watched."""
+        from . import ui_settings
+        if folder and ui_settings.edit_folder(self, folder):
+            self.refresh_catalog()
+            self._show_folder(folder)
 
     def remove_folder(self, folder):
         if not folder:

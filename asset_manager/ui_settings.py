@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """«Library settings»: the model sites «Open a model site» offers,
-and the catalog folders, each one watched in real time or read again with
-Update."""
+and the catalog folders, each one with what it holds, watched in real time or
+read again with Update."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -9,24 +9,84 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtCore import QUrl
-from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
+from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMessageBox, QPushButton, QVBoxLayout)
 
 from . import wheel_guard
-from . import catalog
+from . import catalog, ui
+from .kind_page import TAB_ICONS, TABS
 from .i18n import tr, translate_on_show
 
-WATCH_QUESTION = ("Watch this folder in real time?\n\n"
-                  "Yes: a model saved or downloaded into it shows in the catalog at once "
-                  "(handy for the browser's Downloads folder).\n"
-                  "No: the catalog reads it again when you press Update.")
+WATCH_TIP = ("What is saved or downloaded into it shows in the catalog at once (handy for the browser's Downloads "
+             "folder). Otherwise the catalog reads it again when you press Update.")
 
 
-def ask_watch(parent, folder) -> bool:
-    return QMessageBox.question(
-        parent, tr("Catalog folder"), f"{folder}\n\n{tr(WATCH_QUESTION)}",
-        QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes
+class KindButtons(ui.ChoiceButtons):
+    """What a folder holds: everything, or one or more of the window's tabs."""
+
+    def __init__(self, kinds=()):
+        super().__init__([tr("Everything")] + [tr(t) for t in TABS.values()], icons=("folder", *TAB_ICONS.values()))
+        self.setStyleSheet(ui.flat_style() + "QToolButton { padding: 2px; }")
+        self._group.setExclusive(False)
+        self._everything, *rest = self._buttons
+        self._by_kind = dict(zip(TABS, rest))
+        self._everything.setToolTip(tr("Whatever is found in it, told apart by the kind of file"))
+        for b in rest:
+            b.setToolTip(tr("Only what is marked is listed. You can mark more than one."))
+        self.set_kinds(kinds)
+        self._everything.clicked.connect(lambda _on: self.set_kinds(()))
+        for b in rest:
+            b.clicked.connect(lambda _on: self.set_kinds(self.kinds()))
+
+    def kinds(self) -> tuple:
+        """() = everything."""
+        return tuple(k for k, b in self._by_kind.items() if b.isChecked())
+
+    def set_kinds(self, kinds) -> None:
+        for k, b in self._by_kind.items():
+            b.setChecked(k in kinds)
+        self._everything.setChecked(not kinds)
+
+
+class FolderDialog(QDialog):
+    """What a catalog folder holds, and whether it is watched."""
+
+    def __init__(self, parent, folder, kinds=(), watched=False):
+        super().__init__(parent)
+        self.setWindowTitle(tr("Catalog folder"))
+        self.setMinimumWidth(420)
+        lay = QVBoxLayout(self)
+        lay.setSpacing(8)
+        path = QLabel(str(folder))
+        path.setTextFormat(Qt.PlainText)
+        path.setWordWrap(True)
+        lay.addWidget(path)
+        lay.addWidget(QLabel(tr("What is in it?")))
+        self.kinds = KindButtons(kinds)
+        lay.addWidget(self.kinds)
+        self.watch = QCheckBox(tr("Watch it in real time"))
+        self.watch.setToolTip(tr(WATCH_TIP))
+        self.watch.setChecked(watched)
+        lay.addWidget(self.watch)
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        lay.addWidget(buttons)
+        translate_on_show(self)
+
+    def save(self, folder) -> None:
+        catalog.set_kinds(folder, self.kinds.kinds())
+        catalog.set_watched(folder, self.watch.isChecked())
+
+
+def edit_folder(parent, folder) -> bool:
+    """Ask again about a folder of the catalog; False when nothing is to change."""
+    d = FolderDialog(parent, folder, catalog.kinds_of(folder), catalog.is_watched(folder))
+    if not d.exec():
+        return False
+    d.save(folder)
+    return True
 
 
 def downloads_folder() -> str:
@@ -35,16 +95,20 @@ def downloads_folder() -> str:
 
 
 def choose_and_add_folder(parent):
-    """Ask for a folder and whether to watch it; add it. Returns the folder
-    added, or None."""
-    path = QFileDialog.getExistingDirectory(parent, tr("Folder with your models (.igz, .skp)"),
+    """Ask for a folder, what it holds and whether to watch it; add it.
+    Returns the folder added, or None."""
+    path = QFileDialog.getExistingDirectory(parent, tr("Folder to add to the catalog"),
                                             downloads_folder())
     if not path:
         return None
-    if not catalog.add_folder(path):
+    if any(Path(path) == f for f in catalog.folders()):
         QMessageBox.information(parent, tr("Catalog folder"), tr("That folder is already in the catalog."))
         return None
-    catalog.set_watched(path, ask_watch(parent, path))
+    d = FolderDialog(parent, path)
+    if not d.exec():
+        return None
+    catalog.add_folder(path)
+    d.save(path)
     return Path(path)
 
 
@@ -116,12 +180,19 @@ class SettingsDialog(QDialog):
         v2.addWidget(hint2)
         self.folders = QListWidget()
         self.folders.itemChanged.connect(self._folder_ticked)
+        self.folders.itemDoubleClicked.connect(lambda _i: self._edit_folder())
+        self.folders.currentRowChanged.connect(lambda row: self.edit_btn.setEnabled(row > 0))
         v2.addWidget(self.folders)
         row2 = QHBoxLayout()
+        self.edit_btn = QPushButton("Edit…")
+        self.edit_btn.setToolTip("What is in the folder, and whether it is watched")
+        self.edit_btn.clicked.connect(self._edit_folder)
+        self.edit_btn.setEnabled(False)
         for text, fn in (("Add…", self._add_folder), ("Remove", self._remove_folder)):
             b = QPushButton(text)
             b.clicked.connect(fn)
             row2.addWidget(b)
+        row2.insertWidget(1, self.edit_btn)
         row2.addStretch(1)
         v2.addLayout(row2)
         lay.addWidget(box2)
@@ -146,7 +217,8 @@ class SettingsDialog(QDialog):
         self.folders.clear()
         watched = catalog.watched()
         for i, f in enumerate(catalog.folders()):
-            it = QListWidgetItem((tr("Extension's own folder — ") if i == 0 else "") + str(f))
+            kinds = ", ".join(tr(TABS[k]) for k in catalog.kinds_of(f))
+            it = QListWidgetItem((tr("Extension's own folder — ") if i == 0 else f"{kinds} — " if kinds else "") + str(f))
             it.setData(Qt.UserRole, str(f))
             it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
             it.setCheckState(Qt.Checked if any(f == w for w in watched) else Qt.Unchecked)
@@ -196,6 +268,13 @@ class SettingsDialog(QDialog):
         if choose_and_add_folder(self) is not None:
             self.changed = True
             self._fill()
+
+    def _edit_folder(self):
+        row = self.folders.currentRow()
+        if row > 0 and edit_folder(self, self.folders.item(row).data(Qt.UserRole)):
+            self.changed = True
+            self._fill()
+            self.folders.setCurrentRow(row)
 
     def _remove_folder(self):
         it = self.folders.currentItem()

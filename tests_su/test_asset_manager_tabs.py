@@ -187,7 +187,7 @@ settle(); models.set_source("cat:"); models.list.setCurrentRow(0)
 models.insert(); models.proxy_action.trigger()
 ok(seen == [False, True] and panel._proxy_wanted is False, f"Insert / Insert as proxy ({seen})")
 models.fill_menu()
-ok([a.text() for a in models.menu_btn.menu().actions() if a.text()][:3] == ["Add a catalog folder…", "Take the shown folder off the catalog", "Open a model site"], "the menu button")
+ok([a.text() for a in models.menu_btn.menu().actions() if a.text()][:4] == ["Add a catalog folder…", "Take the shown folder off the catalog", "What is in the shown folder…", "Open a model site"], "the menu button")
 
 if PNG:
     tags.update({"drawing:model:Taula": ["Mobles"]})
@@ -195,4 +195,43 @@ if PNG:
     for i in range(models.list.count()): models._icon(models.list.item(i))
     models.list.setCurrentRow(1); qa.processEvents()
     panel.grab().save(os.path.join(PNG, "library.png"))
+# --- what a folder is said to hold -----------------------------------------------------
+from asset_manager import ui_settings
+mixed = pathlib.Path(tempfile.mkdtemp())
+(mixed / "moble").mkdir(); (mixed / "moble" / "taula.obj").write_text("x"); (mixed / "nit.hdr").write_bytes(b"hdr"); (mixed / "bombeta.ies").write_text("IESNA")
+for n in ("fusta_color.png", "fusta_normal.png"): img.save(str(mixed / "moble" / n))
+types = lambda kinds=(): sorted(i.type_key for i in catalog.scan(mixed, kinds))
+ok(types() == ["background", "light", "model"], f"untold: told apart by the file; pictures beside a model are the model's ({types()})")
+ok(types(("models",)) == ["model"] and types(("hdris", "lights")) == ["background", "light"], "told: only those kinds")
+ok(types(("materials",)) == ["material"], "said to be materials: the pictures beside a model are one")
+before = {k: sources(p) for k, p in panel.pages.items()}
+class Asked(ui_settings.FolderDialog):
+    def exec(self):
+        for b in marks: self.kinds._by_kind[b].click()
+        return answer
+real_dialog, ui_settings.FolderDialog = ui_settings.FolderDialog, Asked
+real_pick = QFileDialog.getExistingDirectory; QFileDialog.getExistingDirectory = lambda *a, **k: str(mixed)
+marks, answer = (), False
+panel.add_folder(); ok(mixed not in catalog.folders(), "cancelled: the folder is not added")
+panel.show_kind("models"); marks, answer = ("materials", "lights"), True
+panel.add_folder(); settle(); here = "cat:" + str(mixed)
+ok(catalog.kinds_of(mixed) == ("materials", "lights"), "the kinds are kept")
+ok([k for k, p in panel.pages.items() if here in sources(p)] == ["materials", "lights"], "the folder is offered only where it is for")
+ok(panel.current_page() is mats and mats.where == here and mats.list.count() == 1, "added from another tab: its own opens, with what is in it")
+hdris.set_source("cat:"); ok("nit" not in [hdris.list.item(i).text() for i in range(hdris.list.count())], "«all folders» leaves out what it is not for")
+marks = ("materials", "lights")                                  # (both off again: everything)
+panel.edit_folder(str(mixed)); settle()
+ok(catalog.kinds_of(mixed) == () and all(here in sources(p) for p in panel.pages.values()), "said again: everything")
+ok("nit" in [hdris.list.item(i).text() for i in range(hdris.list.count())], "…and what it left out is there")
+marks = ("hdris",); panel.show_kind("hdris"); panel.edit_folder(str(mixed)); settle()
+d = ui_settings.SettingsDialog(); ok(d.folders.item(d.folders.count() - 1).text().startswith("Backgrounds — "), "the settings say what each folder holds")
+d.folders.setCurrentRow(0); ok(not d.edit_btn.isEnabled(), "the extension's own folder is not told"); d.close()
+k = ui_settings.KindButtons(); on = lambda: [b.isChecked() for b in k._buttons]
+ok(on() == [True] + [False] * 4, "everything, to start with")
+k._everything.click(); ok(on() == [True] + [False] * 4, "…and it cannot be left with nothing marked")
+k._by_kind["lights"].click(); ok(on() == [False] * 4 + [True] and k.kinds() == ("lights",), "a kind takes «Everything» off")
+catalog.remove_folder(mixed); catalog.add_folder(mixed); ok(catalog.kinds_of(mixed) == (), "taken off the catalog: what was said goes too")
+catalog.remove_folder(mixed); panel.refresh_catalog(); settle()
+ok({k: sources(p) for k, p in panel.pages.items()} == before, "all as it was")
+ui_settings.FolderDialog, QFileDialog.getExistingDirectory = real_dialog, real_pick
 print("FAILED" if fails else "ALL OK"); sys.exit(1 if fails else 0)

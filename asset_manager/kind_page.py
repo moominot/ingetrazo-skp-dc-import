@@ -257,6 +257,8 @@ class KindPage(QWidget):
         combo.addItem(tr("Catalog: all folders"), "cat:")
         watched = catalog.watched()
         for i, f in enumerate(catalog.folders()):
+            if not catalog.holds(f, self.kind):
+                continue
             label = tr("Extension's own folder") if i == 0 else (f.name or str(f))
             live = any(f == w for w in watched)
             combo.addItem("    " + label + ("  " + tr("(live)") if live else ""), "cat:" + str(f))
@@ -662,6 +664,8 @@ class KindPage(QWidget):
         act = menu.addAction(tr("Take the shown folder off the catalog"),
                              lambda: panel.remove_folder(self.folder))
         act.setEnabled(bool(self.folder))
+        act = menu.addAction(tr("What is in the shown folder…"), lambda: panel.edit_folder(self.folder))
+        act.setEnabled(bool(self.folder) and Path(self.folder) != catalog.default_folder())
         if self.kind == "materials":
             menu.addAction(tr("Save all the drawing's materials"), panel.save_all_materials)
         if self.kind == "models":
