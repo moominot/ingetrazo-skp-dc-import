@@ -203,6 +203,20 @@ for n in ("fusta_color.png", "fusta_normal.png"): img.save(str(mixed / "moble" /
 types = lambda kinds=(): sorted(i.type_key for i in catalog.scan(mixed, kinds))
 ok(types() == ["background", "light", "model"], f"untold: told apart by the file; pictures beside a model are the model's ({types()})")
 ok(types(("models",)) == ["model"] and types(("hdris", "lights")) == ["background", "light"], "told: only those kinds")
+photo = QImage(400, 200, QImage.Format_RGB32); photo.fill(QColor(90, 160, 220))
+photo.save(str(mixed / "placa.jpg")); photo.save(str(mixed / "nit.png")); img.save(str(mixed / "quadrada.jpg"))
+named = lambda kinds: sorted(i.name for i in catalog.scan(mixed, kinds) if i.type_key == "background")
+ok(named(("hdris",)) == ["nit", "placa"], f"said to be backgrounds: the 360° photos too, not other pictures nor an .hdr's preview ({named(('hdris',))})")
+ok(named(()) == ["nit"], "untold: a photo is not taken for a background")
+ok([i.type_key for i in catalog.items_of(mixed / "placa.jpg", "hdris")] == ["background"] and not catalog.items_of(mixed / "quadrada.jpg", "hdris")
+   and [i.type_key for i in catalog.items_of(mixed / "placa.jpg", "materials")] == ["material"], "«File…»: a 360° photo is a background in its own tab only")
+kept = catalog.default_folder() / "Backgrounds"; kept.mkdir(exist_ok=True); photo.save(str(kept / "desada.jpg"))
+ok([i.type_key for i in catalog.scan(catalog.default_folder()) if i.name == "desada"] == ["background"], "kept in the extension's own folder, it stays a background")
+from PySide6.QtWidgets import QListWidgetItem
+one = QListWidgetItem(); one.setData(Qt.UserRole, next(i for i in catalog.scan(mixed, ("hdris",)) if i.name == "placa")); panel._catalog_icon(one)
+ok(not one.icon().isNull(), "…with its own picture as the icon")
+for n in ("placa.jpg", "nit.png", "quadrada.jpg"): (mixed / n).unlink()
+(kept / "desada.jpg").unlink()
 ok(types(("materials",)) == ["material"], "said to be materials: the pictures beside a model are one")
 before = {k: sources(p) for k, p in panel.pages.items()}
 class Asked(ui_settings.FolderDialog):

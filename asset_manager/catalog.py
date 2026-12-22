@@ -18,6 +18,8 @@ MODEL_SUFFIXES = (".igz", ".skp", ".gltf", ".glb", ".obj", ".dae", ".stl")
 FILE_SUFFIXES = MODEL_SUFFIXES + (".dxf", ".dwg")
 WITH_FILES = (".gltf", ".obj", ".dae")   # models whose pictures are files of their own, beside them
 HDRI_SUFFIXES = (".hdr", ".exr")
+#: 360° photos: backgrounds only in a folder said to hold them (elsewhere a picture is a material)
+PANORAMA_SUFFIXES = (".jpg", ".jpeg", ".png")
 MANIFEST_END = ".pbr.json"
 RSMAT = ".rsmat"                 # Render Studio's material file (JSON, pictures in a folder beside it)
 RSMAT_FORMAT = "render-studio-material"
@@ -85,7 +87,7 @@ class Item:
 
     @property
     def is_hdri(self) -> bool:
-        return not self.is_material and self.path.suffix.lower() in HDRI_SUFFIXES
+        return not self.is_material and self.path.suffix.lower() in HDRI_SUFFIXES + PANORAMA_SUFFIXES
 
     @property
     def kind(self) -> str:
@@ -614,8 +616,16 @@ def light_of(item: Item) -> dict | None:
     return lights.from_profile(extract(item) if item.member else item.path, item.name)
 
 
-def items_of(path) -> list[Item]:
-    """What one file holds, as the items a folder with it would list."""
+def is_panorama(path) -> bool:
+    """Whether a picture is a whole 360° one: twice as wide as high (only its header is read)."""
+    from PySide6.QtGui import QImageReader
+    size = QImageReader(str(path)).size()
+    return size.height() > 0 and abs(size.width() / size.height() - 2.0) < 0.02
+
+
+def items_of(path, kind: str = "") -> list[Item]:
+    """What one file holds, as the items a folder with it would list. ``kind``: the tab it is for (a 360° photo is a
+    background in its own, a material in the others)."""
     path = Path(path)
     suffix = path.suffix.lower()
     if suffix == ".zip":
@@ -626,6 +636,8 @@ def items_of(path) -> list[Item]:
         return _light_items(path.parent, [path.name], path.parent)[0]
     item = Item(path.stem, path, None, path.parent, size=_file_size(path))
     from .materials import IMAGE_SUFFIXES
+    if kind == "hdris" and suffix in PANORAMA_SUFFIXES:
+        return [replace(item, preview=path)] if is_panorama(path) else []
     if suffix in IMAGE_SUFFIXES and suffix not in HDRI_SUFFIXES:     # a picture: a material with it, one metre wide
         return [replace(item, preview=path, maps={"color": path.name})]
     return [item] if suffix in FILE_SUFFIXES + HDRI_SUFFIXES + (lights.IES,) else []
@@ -693,6 +705,13 @@ def scan(folder: Path | None = None, kinds=()) -> list[Item]:
             found += saved
             images = [fn for fn in files if fn.lower().endswith(materials.IMAGE_SUFFIXES)
                       and fn not in used]
+            if "hdris" in kinds or (root == default_folder() and SAVE_DIRS["hdris"] in d.relative_to(root).parts[:1]):
+                # (a picture named as an .hdr or .exr is the preview of that one)
+                shown = {Path(fn).stem for fn in files if fn.lower().endswith(HDRI_SUFFIXES)}
+                photos = [fn for fn in images if fn.lower().endswith(PANORAMA_SUFFIXES)
+                          and Path(fn).stem not in shown and is_panorama(d / fn)]
+                found += [Item(Path(fn).stem, d / fn, d / fn, root, size=_file_size(d / fn)) for fn in photos]
+                images = [fn for fn in images if fn not in photos]
             loose = [] if has_model or (kinds and "materials" not in kinds) else materials.find_sets(images)
             in_sets = {n for m in loose for n in m.values()}
             shone, profiles = _light_items(d, files, root)

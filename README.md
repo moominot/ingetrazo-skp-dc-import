@@ -93,7 +93,7 @@ the list: **Insert** (on models its arrow has **Insert as proxy**), **Save to ca
   too, **Select all instances of «…»**), **Replace all…**, **Edit** and **Stand-in**. **Save to catalog** keeps a component
   as an `.igz` of its own.
 - **The catalog**: folders of your own **models** (`.igz`, `.skp`, `.gltf`, `.glb`), **materials** and 360° **backgrounds**
-  (`.hdr`, `.exr`); add folders from the menu. A `.skp` shows the preview it carries; any model can have a `.png` with the
+  (`.hdr`, `.exr`, and 360° photos in `.jpg` or `.png` in a folder marked as «Backgrounds»); add folders from the menu. A `.skp` shows the preview it carries; any model can have a `.png` with the
   same name next to it. Double-click, **Insert** or drag onto the view; a `.skp` comes in keeping its components and
   dynamic data: with the `skp_dc_import` extension when it is installed, otherwise with IngeTrazo's own importer (0.6.4 or later), so the extension is no longer needed. When you add a folder you say **what is in it** (everything, or only models, materials, backgrounds or lights: it then shows only on those tabs; change it later from the menu or the settings) and whether it is **watched in
   real time** (a model saved or downloaded into it shows at once, marked ●) or read again with **Update**. Downloads as they

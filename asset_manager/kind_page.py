@@ -39,7 +39,7 @@ PROFILES_SITE = ("IES Library", "https://ieslibrary.com")
 FILES = {"models": ("Models", catalog.FILE_SUFFIXES + (".zip",)),
          "materials": ("Materials", (catalog.IGMAT, catalog.SKM, catalog.RSMAT, ".json", ".zip", ".png", ".jpg", ".jpeg",
                                      ".webp", ".tif", ".tiff", ".bmp", ".tga")),
-         "hdris": ("Backgrounds", catalog.HDRI_SUFFIXES),
+         "hdris": ("Backgrounds", catalog.HDRI_SUFFIXES + catalog.PANORAMA_SUFFIXES),
          "lights": ("Lights", lights.SUFFIXES + (".zip",))}
 INSERT_TIPS = {
     "models": "The chosen model follows the cursor, a click places it. The arrow: insert as a proxy.",
@@ -552,7 +552,7 @@ class KindPage(QWidget):
             if not path:
                 return
             QSettings().setValue(setting, str(Path(path).parent))
-        found = [i for i in catalog.items_of(path) if i.type_key == places.TYPE_KEYS[self.kind]]
+        found = [i for i in catalog.items_of(path, self.kind) if i.type_key == places.TYPE_KEYS[self.kind]]
         if not found:
             self.panel._say(tr("{name}: there is nothing in it for this tab.", name=Path(path).name))
             return

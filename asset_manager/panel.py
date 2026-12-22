@@ -8,7 +8,7 @@ import logging
 from pathlib import Path
 
 from PySide6.QtCore import QFileSystemWatcher, QMimeData, QSize, Qt, QTimer, QUrl
-from PySide6.QtGui import QColor, QDesktopServices, QDrag, QIcon, QPixmap, QVector3D
+from PySide6.QtGui import QColor, QDesktopServices, QDrag, QIcon, QImageReader, QPixmap, QVector3D
 from PySide6.QtWidgets import (QApplication, QLabel, QListWidget, QMessageBox, QSizePolicy, QTabWidget,
                                QVBoxLayout, QWidget)
 
@@ -540,7 +540,12 @@ class AssetPanel(QWidget):
                                  getattr(src, "finish", None) if src is not None else spec.get("finish"),
                                  ICON)
         elif item.preview is not None and not item.maps:
-            pm.load(str(item.preview))
+            if item.preview == item.path:                     # a 360° photo: big, so read small from the start
+                reader = QImageReader(str(item.path))
+                reader.setScaledSize(QSize(2 * ICON, ICON))
+                pm = QPixmap.fromImage(reader.read())
+            else:
+                pm.load(str(item.preview))
         if pm.isNull():
             data = catalog.preview_bytes(item)
             if data:
