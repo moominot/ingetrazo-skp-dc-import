@@ -1,6 +1,8 @@
-# Extensions d'IngeTrazo: Library, components dinàmics i .skp
+# Extensions retirades d'IngeTrazo: components dinàmics i .skp
 
-Tres extensions que s'instal·len per separat: `asset_manager/` (**Render Studio Library**), `dc_tools/` (components dinàmics) i `skp_dc_import/` (importar i exportar .skp). Render Studio és a `moominot/ingetrazo-render-studio`.
+Dues extensions **retirades**, perquè IngeTrazo 0.6.6 ja ho fa: `dc_tools/` (components dinàmics) i `skp_dc_import/` (importar i exportar .skp). La **Biblioteca** (`asset_manager`) és a `moominot/ingetrazo-asset-library`: no la torneu a afegir aquí. Render Studio és a `moominot/ingetrazo-render-studio`.
+
+No esborreu cap publicació (*release*) ni els `.zip` de `releases/`: són l'única via per a versions antigues, i hi ha catàlegs que hi enllacen.
 
 ## Com treballar amb l'usuari
 
@@ -13,14 +15,8 @@ Tres extensions que s'instal·len per separat: `asset_manager/` (**Render Studio
 
 ## Abans de tocar res
 
-1. Llegeix la **guia d'estil**: [docs/estil/GUIA.md](docs/estil/GUIA.md) (obligatòria per a qualsevol canvi d'interfície; no autoritza a redissenyar res que no s'hagi demanat).
-2. Llegeix [docs/estat/PENDENT.md](docs/estat/PENDENT.md) i [docs/dev/NUVOL.md](docs/dev/NUVOL.md) (proves, captures i publicació).
-
-## Proves
-
-```bash
-bash tools/run_offline_tests.sh <carpeta amb el codi d'IngeTrazo>
-```
+1. Llegeix la **guia d'estil**: `docs/estil/GUIA.md` del repositori de Render Studio (obligatòria per a qualsevol canvi d'interfície; no autoritza a redissenyar res que no s'hagi demanat).
+2. Llegeix [docs/estat/PENDENT.md](docs/estat/PENDENT.md).
 
 ## Notes
 

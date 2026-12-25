@@ -28,7 +28,7 @@ Coses descobertes que no es dedueixen del codi. Són del moment en què es van a
 
 ## Idea no començada: el *stand-in* al nucli
 
-Ara és a l'extensió (`asset_manager/stand_in.py`): `ext["render_studio"]["hide_in_render"]`, la pintura anterior guardada i `group.material` translúcid.
+Ara és a la Biblioteca (`asset_manager/stand_in.py`, al repositori `ingetrazo-asset-library`): `ext["render_studio"]["hide_in_render"]`, la pintura anterior guardada i `group.material` translúcid.
 
 1. Que `ReplaceComponentCommand.do()` restauri la pintura d'un *stand-in* en canviar-ne la definició (unes 5 línies).
 2. Més net: un camp del nucli a `Group`, desat al `.igz`: la vista el dibuixa translúcid, substituir-lo el neteja i el **render intern d'IngeTrazo** també l'omet.
